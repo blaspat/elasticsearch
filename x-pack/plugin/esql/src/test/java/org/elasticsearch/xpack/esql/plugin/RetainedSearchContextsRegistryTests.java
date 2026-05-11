@@ -32,16 +32,15 @@ public class RetainedSearchContextsRegistryTests extends ESTestCase {
 
         RetainedSearchContextsRegistry.Lease lease;
         try (RetainedSearchContextsRegistry.Registration registration = registry.register("session-1", contexts)) {
-            assertTrue(registry.isRegistrationOpen("session-1"));
+            assertTrue(registry.isRetained("session-1"));
             assertThat(registration.searchContexts().size(), equalTo(1));
 
             lease = registry.acquire("session-1");
         }
 
-        assertFalse(registry.isRegistrationOpen("session-1"));
+        assertTrue(registry.isRetained("session-1"));
         assertThat(registry.retainedSessions(), equalTo(1));
         assertFalse(searchContext.isClosed());
-        expectThrows(IllegalStateException.class, () -> registry.acquire("session-1"));
 
         lease.close();
 
@@ -105,11 +104,11 @@ public class RetainedSearchContextsRegistryTests extends ESTestCase {
         AcquiredSearchContexts contexts = createContexts(searchContext);
 
         registry.register("session-1", contexts);
-        assertTrue(registry.isRegistrationOpen("session-1"));
+        assertTrue(registry.isRetained("session-1"));
 
         registry.closeRegistration("session-1");
 
-        assertFalse(registry.isRegistrationOpen("session-1"));
+        assertFalse(registry.isRetained("session-1"));
         assertThat(registry.retainedSessions(), equalTo(0));
         assertTrue(searchContext.isClosed());
     }
@@ -134,6 +133,17 @@ public class RetainedSearchContextsRegistryTests extends ESTestCase {
 
         lease2.close();
         assertThat(registry.retainedSessions(), equalTo(0));
+        assertTrue(searchContext.isClosed());
+    }
+
+    public void testAcquireAfterRegistrationCloseRejected() {
+        SearchContext searchContext = createSearchContext();
+        AcquiredSearchContexts contexts = createContexts(searchContext);
+
+        registry.register("session-1", contexts);
+        registry.closeRegistration("session-1");
+
+        expectThrows(IllegalStateException.class, () -> registry.acquire("session-1"));
         assertTrue(searchContext.isClosed());
     }
 
