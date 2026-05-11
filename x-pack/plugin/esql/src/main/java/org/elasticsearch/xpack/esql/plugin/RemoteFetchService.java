@@ -438,7 +438,7 @@ public final class RemoteFetchService {
         }
         final PlannerSettings settings = plannerSettings.get();
         final IndexedByShardId<? extends EsPhysicalOperationProviders.ShardContext> shardContexts = lease.searchContexts()
-            .map(ComputeSearchContext::shardContext);
+            .map(ComputeSearchContext::newDetachedShardContext);
         final LocalCircuitBreaker localBreaker = new LocalCircuitBreaker(
             blockFactory.breaker(),
             localBreakerSettings.overReservedBytes(),
