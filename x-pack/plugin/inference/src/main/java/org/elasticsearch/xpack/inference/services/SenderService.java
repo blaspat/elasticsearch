@@ -18,17 +18,14 @@ import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.inference.ChunkInferenceInput;
 import org.elasticsearch.inference.ChunkedInference;
 import org.elasticsearch.inference.ChunkingSettings;
-import org.elasticsearch.inference.DataType;
 import org.elasticsearch.inference.EmbeddingRequest;
 import org.elasticsearch.inference.InferenceService;
 import org.elasticsearch.inference.InferenceServiceResults;
-import org.elasticsearch.inference.InferenceString;
 import org.elasticsearch.inference.InferenceStringGroup;
 import org.elasticsearch.inference.InputType;
 import org.elasticsearch.inference.Model;
 import org.elasticsearch.inference.ModelConfigurations;
 import org.elasticsearch.inference.ModelSecrets;
-import org.elasticsearch.inference.RerankRequest;
 import org.elasticsearch.inference.TaskType;
 import org.elasticsearch.inference.UnifiedCompletionRequest;
 import org.elasticsearch.inference.UnparsedModel;
@@ -252,13 +249,7 @@ public abstract class SenderService<M extends Model> implements InferenceService
                 }
 
                 validationException.throwIfValidationErrorsExist();
-                yield new QueryAndDocsInputs(
-                    new InferenceString(DataType.TEXT, query),
-                    InferenceString.fromStringList(input),
-                    returnDocuments,
-                    topN,
-                    stream
-                );
+                yield new QueryAndDocsInputs(query, input, returnDocuments, topN, stream);
             }
             case TEXT_EMBEDDING, SPARSE_EMBEDDING -> {
                 ValidationException validationException = new ValidationException();
@@ -299,7 +290,7 @@ public abstract class SenderService<M extends Model> implements InferenceService
     public void embeddingInfer(Model model, EmbeddingRequest request, TimeValue timeout, ActionListener<InferenceServiceResults> listener) {
         try {
             var resolvedInferenceTimeout = resolveInferenceTimeout(timeout, request.inputType(), clusterService, model.getTaskType());
-            if (supportsNonTextEmbeddingContent() == false && containsNonTextEntry(request.inputs())) {
+            if (supportsImageEmbeddingContent() == false && containsNonTextEntry(request.inputs())) {
                 listener.onFailure(
                     new ElasticsearchStatusException(
                         Strings.format("The %s service does not support embedding with non-text inputs", name()),
@@ -347,40 +338,7 @@ public abstract class SenderService<M extends Model> implements InferenceService
      * Override as necessary for services which support images in embedding inputs
      * @return true if the service supports images in embedding inputs
      */
-    protected boolean supportsNonTextEmbeddingContent() {
-        return false;
-    }
-
-    @Override
-    public void rerankInfer(Model model, RerankRequest request, TimeValue timeout, ActionListener<InferenceServiceResults> listener) {
-        try {
-            var resolvedInferenceTimeout = resolveInferenceTimeout(timeout, InputType.UNSPECIFIED, clusterService, model.getTaskType());
-            if (supportsMultimodalRerank() == false
-                && (request.query().isNonText() || request.inputs().stream().anyMatch(InferenceString::isNonText))) {
-                listener.onFailure(
-                    new ElasticsearchStatusException(
-                        Strings.format("The %s service does not support rerank with non-text inputs or queries", name()),
-                        RestStatus.BAD_REQUEST
-                    )
-                );
-                return;
-            }
-
-            ValidationException validationException = new ValidationException();
-            validateRerankParameters(request.returnDocuments(), request.topN(), validationException);
-            validationException.throwIfValidationErrorsExist();
-
-            doRerankInfer(model, request, resolvedInferenceTimeout, listener);
-        } catch (Exception e) {
-            listener.onFailure(e);
-        }
-    }
-
-    /**
-     * Override as necessary for services which support images in rerank inputs and queries
-     * @return true if the service supports images in rerank inputs and queries
-     */
-    protected boolean supportsMultimodalRerank() {
+    protected boolean supportsImageEmbeddingContent() {
         return false;
     }
 
@@ -403,7 +361,7 @@ public abstract class SenderService<M extends Model> implements InferenceService
                 if (input.isEmpty()) {
                     listener.onResponse(List.of());
                 } else {
-                    if (supportsNonTextEmbeddingContent() == false
+                    if (supportsImageEmbeddingContent() == false
                         && containsNonTextEntry(input.stream().map(ChunkInferenceInput::input).toList())) {
                         listener.onFailure(
                             new ElasticsearchStatusException(
@@ -452,10 +410,6 @@ public abstract class SenderService<M extends Model> implements InferenceService
         ActionListener<InferenceServiceResults> listener
     ) {
         throwUnsupportedEmbeddingOperation(model.getConfigurations().getService());
-    }
-
-    protected void doRerankInfer(Model model, RerankRequest request, TimeValue timeout, ActionListener<InferenceServiceResults> listener) {
-        throw new IllegalStateException(Strings.format("New rerank code path invoked for %s service that does not support it", name()));
     }
 
     protected abstract void doChunkedInfer(

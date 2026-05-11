@@ -31,7 +31,7 @@ public class GrpcDataSourcePlugin extends Plugin implements DataSourcePlugin {
 
     @Override
     public Map<String, StorageProviderFactory> storageProviders(Settings settings) {
-        StorageProviderFactory factory = StorageProviderFactory.noConfigKeys(FlightStorageProvider::new);
+        StorageProviderFactory factory = s -> new FlightStorageProvider();
         return Map.of("flight", factory, "grpc", factory);
     }
 

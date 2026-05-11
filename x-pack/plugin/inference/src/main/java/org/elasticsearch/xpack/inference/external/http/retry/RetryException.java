@@ -9,7 +9,7 @@ package org.elasticsearch.xpack.inference.external.http.retry;
 
 import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.ElasticsearchWrapperException;
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
 
 public class RetryException extends ElasticsearchException implements ElasticsearchWrapperException, Retryable {
     private final boolean shouldRetry;
@@ -34,7 +34,7 @@ public class RetryException extends ElasticsearchException implements Elasticsea
     }
 
     @Override
-    public OutboundRequest rebuildRequest(OutboundRequest original) {
+    public Request rebuildRequest(Request original) {
         return original;
     }
 

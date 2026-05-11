@@ -20,12 +20,13 @@ import org.elasticsearch.test.ESTestCase;
 import org.mockito.Mockito;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 public class IdFieldTypeTests extends ESTestCase {
 
     public void testRangeQuery() {
-        MappedFieldType ft = randomBoolean() ? new ProvidedIdFieldMapper.IdFieldType() : TsidExtractingIdFieldMapper.INSTANCE.fieldType();
+        MappedFieldType ft = randomBoolean()
+            ? new ProvidedIdFieldMapper.IdFieldType(() -> false)
+            : TsidExtractingIdFieldMapper.INSTANCE.fieldType();
         IllegalArgumentException e = expectThrows(
             IllegalArgumentException.class,
             () -> ft.rangeQuery(null, null, randomBoolean(), randomBoolean(), null, null, null, null)
@@ -48,21 +49,17 @@ public class IdFieldTypeTests extends ESTestCase {
         IndexSettings mockSettings = new IndexSettings(indexMetadata, Settings.EMPTY);
         Mockito.when(context.getIndexSettings()).thenReturn(mockSettings);
         Mockito.when(context.indexVersionCreated()).thenReturn(IndexVersion.current());
-        MappedFieldType ft = new ProvidedIdFieldMapper.IdFieldType();
+        MappedFieldType ft = new ProvidedIdFieldMapper.IdFieldType(() -> false);
         Query query = ft.termQuery("id", context);
         assertEquals(new TermInSetQuery("_id", List.of(Uid.encodeId("id"))), query);
     }
 
     public void testIsAggregatable() {
-        boolean[] enabled = new boolean[1];
-        BooleanSupplier idFieldDataEnabled = () -> enabled[0];
-        MappedFieldType ft = new ProvidedIdFieldMapper.IdFieldType();
+        MappedFieldType ft = new ProvidedIdFieldMapper.IdFieldType(() -> false);
         assertFalse(ft.isAggregatable());
-        assertFalse(ft.isAggregatable(idFieldDataEnabled));
 
-        enabled[0] = true;
-        assertFalse(ft.isAggregatable());
-        assertTrue(ft.isAggregatable(idFieldDataEnabled));
+        ft = new ProvidedIdFieldMapper.IdFieldType(() -> true);
+        assertTrue(ft.isAggregatable());
 
         assertFalse(TsidExtractingIdFieldMapper.INSTANCE.fieldType().isAggregatable());
     }

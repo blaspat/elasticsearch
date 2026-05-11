@@ -13,8 +13,11 @@ import com.carrotsearch.randomizedtesting.annotations.ParametersFactory;
 
 import org.apache.lucene.index.VectorSimilarityFunction;
 
+import java.util.Random;
+
 public class VectorScorerBQBenchmarkTests extends BenchmarkTest {
 
+    private static final int REPETITIONS = 10;
     private static final int NUM_VECTORS = VectorScorerBQBenchmark.NUM_VECTORS;
     private static final int NUM_QUERIES = VectorScorerBQBenchmark.NUM_QUERIES;
 
@@ -34,60 +37,80 @@ public class VectorScorerBQBenchmarkTests extends BenchmarkTest {
     }
 
     public void testSingleScalarVsVectorized() throws Exception {
-        var scalar = new VectorScorerBQBenchmark();
-        var vectorized = new VectorScorerBQBenchmark();
-        try {
-            var data = VectorScorerBQBenchmark.generateRandomVectorData(random(), dims, NUM_VECTORS, NUM_QUERIES, similarityFunction);
+        for (int i = 0; i < REPETITIONS; i++) {
+            var seed = randomLong();
 
-            scalar.implementation = VectorScorerBQBenchmark.VectorImplementation.SCALAR;
-            scalar.dims = dims;
-            scalar.directoryType = directoryType;
-            scalar.similarityFunction = similarityFunction;
-            scalar.setup(data);
+            var scalar = new VectorScorerBQBenchmark();
+            var vectorized = new VectorScorerBQBenchmark();
+            try {
+                var data = VectorScorerBQBenchmark.generateRandomVectorData(
+                    new Random(seed),
+                    dims,
+                    NUM_VECTORS,
+                    NUM_QUERIES,
+                    similarityFunction
+                );
 
-            float[] expected = scalar.scoreRandom();
+                scalar.implementation = VectorScorerBQBenchmark.VectorImplementation.SCALAR;
+                scalar.dims = dims;
+                scalar.directoryType = directoryType;
+                scalar.similarityFunction = similarityFunction;
+                scalar.setup(data);
 
-            vectorized.implementation = VectorScorerBQBenchmark.VectorImplementation.VECTORIZED;
-            vectorized.dims = dims;
-            vectorized.directoryType = directoryType;
-            vectorized.similarityFunction = similarityFunction;
-            vectorized.setup(data);
+                float[] expected = scalar.scoreRandom();
 
-            float[] result = vectorized.scoreRandom();
+                vectorized.implementation = VectorScorerBQBenchmark.VectorImplementation.VECTORIZED;
+                vectorized.dims = dims;
+                vectorized.directoryType = directoryType;
+                vectorized.similarityFunction = similarityFunction;
+                vectorized.setup(data);
 
-            assertArrayEqualsPercent("single scoring, scalar VS vectorized", expected, result, deltaPercent, DEFAULT_DELTA);
-        } finally {
-            scalar.teardown();
-            vectorized.teardown();
+                float[] result = vectorized.scoreRandom();
+
+                assertArrayEqualsPercent("single scoring, scalar VS vectorized", expected, result, deltaPercent, DEFAULT_DELTA);
+            } finally {
+                scalar.teardown();
+                vectorized.teardown();
+            }
         }
     }
 
     public void testBulkScalarVsVectorized() throws Exception {
-        var scalar = new VectorScorerBQBenchmark();
-        var vectorized = new VectorScorerBQBenchmark();
-        try {
-            var data = VectorScorerBQBenchmark.generateRandomVectorData(random(), dims, NUM_VECTORS, NUM_QUERIES, similarityFunction);
+        for (int i = 0; i < REPETITIONS; i++) {
+            var seed = randomLong();
 
-            scalar.implementation = VectorScorerBQBenchmark.VectorImplementation.SCALAR;
-            scalar.dims = dims;
-            scalar.directoryType = directoryType;
-            scalar.similarityFunction = similarityFunction;
-            scalar.setup(data);
+            var scalar = new VectorScorerBQBenchmark();
+            var vectorized = new VectorScorerBQBenchmark();
+            try {
+                var data = VectorScorerBQBenchmark.generateRandomVectorData(
+                    new Random(seed),
+                    dims,
+                    NUM_VECTORS,
+                    NUM_QUERIES,
+                    similarityFunction
+                );
 
-            float[] expected = scalar.bulkScoreRandom();
+                scalar.implementation = VectorScorerBQBenchmark.VectorImplementation.SCALAR;
+                scalar.dims = dims;
+                scalar.directoryType = directoryType;
+                scalar.similarityFunction = similarityFunction;
+                scalar.setup(data);
 
-            vectorized.implementation = VectorScorerBQBenchmark.VectorImplementation.VECTORIZED;
-            vectorized.dims = dims;
-            vectorized.directoryType = directoryType;
-            vectorized.similarityFunction = similarityFunction;
-            vectorized.setup(data);
+                float[] expected = scalar.bulkScoreRandom();
 
-            float[] result = vectorized.bulkScoreRandom();
+                vectorized.implementation = VectorScorerBQBenchmark.VectorImplementation.VECTORIZED;
+                vectorized.dims = dims;
+                vectorized.directoryType = directoryType;
+                vectorized.similarityFunction = similarityFunction;
+                vectorized.setup(data);
 
-            assertArrayEqualsPercent("bulk scoring, scalar VS vectorized", expected, result, deltaPercent, DEFAULT_DELTA);
-        } finally {
-            scalar.teardown();
-            vectorized.teardown();
+                float[] result = vectorized.bulkScoreRandom();
+
+                assertArrayEqualsPercent("bulk scoring, scalar VS vectorized", expected, result, deltaPercent, DEFAULT_DELTA);
+            } finally {
+                scalar.teardown();
+                vectorized.teardown();
+            }
         }
     }
 

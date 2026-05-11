@@ -38,13 +38,12 @@ public class MultiFieldsTests extends ESTestCase {
         var isStored = randomBoolean();
         var hasNormalizer = randomBoolean();
 
-        var builder = new TextFieldMapper.Builder("text_field", defaultIndexSettings(), createDefaultIndexAnalyzers(), false);
+        var builder = new TextFieldMapper.Builder("text_field", createDefaultIndexAnalyzers());
         assertFalse(builder.multiFieldsBuilder.hasSyntheticSourceCompatibleKeywordField());
 
         var keywordFieldMapperBuilder = getKeywordFieldMapperBuilder(isStored, hasNormalizer);
 
-        var incoming = new TextFieldMapper.Builder("text_field", defaultIndexSettings(), createDefaultIndexAnalyzers(), false)
-            .addMultiField(keywordFieldMapperBuilder);
+        var incoming = new TextFieldMapper.Builder("text_field", createDefaultIndexAnalyzers()).addMultiField(keywordFieldMapperBuilder);
 
         builder.mergeWith(incoming, MapperMergeContext.root(false, false, MAPPING_UPDATE, Long.MAX_VALUE));
 

@@ -15,8 +15,8 @@ import org.elasticsearch.common.Strings;
 import org.elasticsearch.core.Nullable;
 import org.elasticsearch.xcontent.XContentType;
 import org.elasticsearch.xpack.inference.external.request.HttpRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundRerankRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
+import org.elasticsearch.xpack.inference.external.request.RerankRequest;
 import org.elasticsearch.xpack.inference.services.contextualai.rerank.ContextualAiRerankModel;
 
 import java.net.URI;
@@ -26,7 +26,7 @@ import java.util.Objects;
 
 import static org.elasticsearch.xpack.inference.external.request.RequestUtils.createAuthBearerHeader;
 
-public class ContextualAiRerankRequest implements OutboundRerankRequest {
+public class ContextualAiRerankRequest implements RerankRequest {
 
     private final String query;
     private final List<String> documents;
@@ -78,7 +78,7 @@ public class ContextualAiRerankRequest implements OutboundRerankRequest {
     }
 
     @Override
-    public OutboundRequest truncate() {
+    public Request truncate() {
         // Not applicable for rerank, only used in text embedding requests
         return this;
     }

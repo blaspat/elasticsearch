@@ -53,8 +53,6 @@ class FlattenedFieldParser {
 
     private final FlattenedFieldMapper.PreserveLeafArrays preserveLeafArrays;
 
-    private final boolean writeDimensionRouting;
-
     FlattenedFieldParser(
         String rootFieldFullPath,
         String keyedFieldFullPath,
@@ -68,8 +66,7 @@ class FlattenedFieldParser {
         Map<String, FieldMapper> mappedSubFields,
         boolean storeIgnoredFieldsInBinaryDocValues,
         FlattenedFieldMapper.PreserveLeafArrays preserveLeafArrays,
-        IndexVersion indexVersion,
-        boolean writeDimensionRouting
+        IndexVersion indexVersion
     ) {
         this.rootFieldFullPath = rootFieldFullPath;
         this.keyedFieldFullPath = keyedFieldFullPath;
@@ -84,7 +81,6 @@ class FlattenedFieldParser {
         this.storeIgnoredFieldsInBinaryDocValues = storeIgnoredFieldsInBinaryDocValues;
         this.preserveLeafArrays = preserveLeafArrays;
         this.indexVersion = indexVersion;
-        this.writeDimensionRouting = writeDimensionRouting;
     }
 
     public void parse(final DocumentParserContext documentParserContext, FlattenedFieldArrayContext arrayContext) throws IOException {
@@ -249,12 +245,12 @@ class FlattenedFieldParser {
                 context.arrayContext.recordOffset(key, bytesValue);
             }
 
-            if (writeDimensionRouting == false) {
+            if (fieldType.isDimension() == false || context.documentParserContext().getRoutingFields().isNoop()) {
                 return;
             }
 
             final String keyedFieldName = FlattenedFieldParser.extractKey(bytesKeyedValue).utf8ToString();
-            if (fieldType.dimensions().contains(keyedFieldName)) {
+            if (fieldType.isDimension() && fieldType.dimensions().contains(keyedFieldName)) {
                 final BytesRef keyedFieldValue = FlattenedFieldParser.extractValue(bytesKeyedValue);
                 context.documentParserContext().getRoutingFields().addString(rootFieldFullPath + "." + keyedFieldName, keyedFieldValue);
             }

@@ -78,7 +78,7 @@ public class SampledAggregateExec extends AggregateExec {
     }
 
     @Override
-    protected NodeInfo<SampledAggregateExec> info() {
+    protected NodeInfo<AggregateExec> info() {
         return NodeInfo.create(
             this,
             SampledAggregateExec::new,

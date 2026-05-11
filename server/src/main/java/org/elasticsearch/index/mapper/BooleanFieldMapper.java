@@ -20,7 +20,6 @@ import org.apache.lucene.search.ConstantScoreQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TermRangeQuery;
 import org.apache.lucene.util.BytesRef;
-import org.elasticsearch.cluster.routing.IndexRouting;
 import org.elasticsearch.common.Explicit;
 import org.elasticsearch.common.lucene.Lucene;
 import org.elasticsearch.common.lucene.search.Queries;
@@ -81,12 +80,12 @@ public class BooleanFieldMapper extends FieldMapper {
     public static final DocValuesParameter.Values DEFAULT_DOC_VALUES_PARAMS = new DocValuesParameter.Values(
         true,
         DocValuesParameter.Values.Cardinality.LOW,
-        true
+        DocValuesParameter.Values.MultiValue.SORTED
     );
 
     public static final class Builder extends FieldMapper.DimensionBuilder {
 
-        private final DocValuesParameter docValuesParameters = DocValuesParameter.of(
+        private final DocValuesParameter docValuesParameters = DocValuesParameter.sorted(
             DEFAULT_DOC_VALUES_PARAMS,
             m -> toType(m).docValuesParameters()
         );
@@ -524,7 +523,6 @@ public class BooleanFieldMapper extends FieldMapper {
     private final ScriptCompiler scriptCompiler;
     private final Explicit<Boolean> ignoreMalformed;
     private final IndexSettings indexSettings;
-    private final boolean writeDimensionRouting;
     private final boolean storeMalformedFields;
 
     private final String offsetsFieldName;
@@ -551,9 +549,6 @@ public class BooleanFieldMapper extends FieldMapper {
         this.scriptValues = builder.scriptValues();
         this.scriptCompiler = builder.scriptCompiler;
         this.indexSettings = builder.indexSettings;
-        this.writeDimensionRouting = builder.dimension.getValue()
-            && builder.indexSettings.getIndexRouting() instanceof IndexRouting.ExtractFromSource efs
-            && efs.extractDimensionsWhileMapping();
         this.ignoreMalformed = builder.ignoreMalformed.getValue();
         this.storeMalformedFields = storeMalformedFields;
         this.offsetsFieldName = offsetsFieldName;
@@ -570,7 +565,7 @@ public class BooleanFieldMapper extends FieldMapper {
 
     @Override
     protected boolean isSingleValueEnforced() {
-        return docValuesParameters.multiValue() == false;
+        return docValuesParameters.multiValue().isSingleValued();
     }
 
     @Override
@@ -581,18 +576,6 @@ public class BooleanFieldMapper extends FieldMapper {
     @Override
     public String getOffsetFieldName() {
         return offsetsFieldName;
-    }
-
-    @Override
-    public boolean supportsBatchIndexing() {
-        // Plain boolean mappers can be driven through parseCreateField by the bulk batch path.
-        // ignore_malformed is allowed — parseCreateField handles it via addIgnoredField, which
-        // BatchDocumentParserContext records. Dimensions, copy_to, multi-fields, and scripts pull
-        // in behavior that the batch path does not support.
-        return hasScript() == false
-            && copyTo().copyToFields().isEmpty()
-            && multiFields().iterator().hasNext() == false
-            && fieldType().isDimension() == false;
     }
 
     @Override
@@ -638,7 +621,7 @@ public class BooleanFieldMapper extends FieldMapper {
             return;
         }
 
-        if (writeDimensionRouting) {
+        if (fieldType().isDimension()) {
             context.getRoutingFields().addBoolean(fieldType().name(), value);
         }
         if (indexed) {

@@ -9,7 +9,6 @@
 package org.elasticsearch.index.shard;
 
 import org.apache.lucene.document.Field;
-import org.apache.lucene.document.SortedDocValuesField;
 import org.apache.lucene.document.SortedNumericDocValuesField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.index.DirectoryReader;
@@ -60,10 +59,9 @@ public class ShardSplittingQueryTests extends ESTestCase {
         IndexRouting indexRouting = IndexRouting.fromIndexMetadata(metadata);
         int targetShardId = randomIntBetween(0, numShards - 1);
         boolean hasNested = randomBoolean();
-        boolean storeRoutingAsDocValues = randomBoolean();
 
         for (int j = 0; j < numDocs; j++) {
-            writer.addDocuments(luceneDocs(indexRouting, hasNested, j, null, storeRoutingAsDocValues));
+            writer.addDocuments(luceneDocs(indexRouting, hasNested, j, null));
         }
         writer.commit();
         writer.close();
@@ -86,12 +84,9 @@ public class ShardSplittingQueryTests extends ESTestCase {
         IndexRouting indexRouting = IndexRouting.fromIndexMetadata(metadata);
         boolean hasNested = randomBoolean();
         int targetShardId = randomIntBetween(0, numShards - 1);
-        boolean storeRoutingAsDocValues = randomBoolean();
 
         for (int j = 0; j < numDocs; j++) {
-            writer.addDocuments(
-                luceneDocs(indexRouting, hasNested, j, randomRealisticUnicodeOfCodepointLengthBetween(1, 5), storeRoutingAsDocValues)
-            );
+            writer.addDocuments(luceneDocs(indexRouting, hasNested, j, randomRealisticUnicodeOfCodepointLengthBetween(1, 5)));
         }
         writer.commit();
         writer.close();
@@ -113,17 +108,10 @@ public class ShardSplittingQueryTests extends ESTestCase {
         IndexRouting indexRouting = IndexRouting.fromIndexMetadata(metadata);
         boolean hasNested = randomBoolean();
         int targetShardId = randomIntBetween(0, numShards - 1);
-        boolean storeRoutingAsDocValues = randomBoolean();
 
         for (int j = 0; j < numDocs; j++) {
             writer.addDocuments(
-                luceneDocs(
-                    indexRouting,
-                    hasNested,
-                    j,
-                    randomBoolean() ? null : randomRealisticUnicodeOfCodepointLengthBetween(1, 5),
-                    storeRoutingAsDocValues
-                )
+                luceneDocs(indexRouting, hasNested, j, randomBoolean() ? null : randomRealisticUnicodeOfCodepointLengthBetween(1, 5))
             );
         }
         writer.commit();
@@ -147,12 +135,9 @@ public class ShardSplittingQueryTests extends ESTestCase {
         IndexRouting indexRouting = IndexRouting.fromIndexMetadata(metadata);
         boolean hasNested = randomBoolean();
         int targetShardId = randomIntBetween(0, numShards - 1);
-        boolean storeRoutingAsDocValues = randomBoolean();
 
         for (int j = 0; j < numDocs; j++) {
-            writer.addDocuments(
-                luceneDocs(indexRouting, hasNested, j, randomRealisticUnicodeOfCodepointLengthBetween(1, 5), storeRoutingAsDocValues)
-            );
+            writer.addDocuments(luceneDocs(indexRouting, hasNested, j, randomRealisticUnicodeOfCodepointLengthBetween(1, 5)));
         }
         writer.commit();
         writer.close();
@@ -217,15 +202,9 @@ public class ShardSplittingQueryTests extends ESTestCase {
         }
     }
 
-    private Iterable<Iterable<IndexableField>> luceneDocs(
-        IndexRouting indexRouting,
-        boolean nested,
-        int id,
-        @Nullable String routing,
-        boolean storeRoutingAsDocValues
-    ) {
+    private Iterable<Iterable<IndexableField>> luceneDocs(IndexRouting indexRouting, boolean nested, int id, @Nullable String routing) {
         if (nested == false) {
-            return List.of(topLevel(indexRouting, id, routing, storeRoutingAsDocValues));
+            return List.of(topLevel(indexRouting, id, routing));
         }
         int shardId = shardId(indexRouting, id, routing);
         List<Iterable<IndexableField>> docs = new ArrayList<>();
@@ -239,25 +218,16 @@ public class ShardSplittingQueryTests extends ESTestCase {
                 )
             );
         }
-        docs.add(topLevel(indexRouting, id, routing, storeRoutingAsDocValues));
+        docs.add(topLevel(indexRouting, id, routing));
         return docs;
     }
 
-    private Iterable<IndexableField> topLevel(
-        IndexRouting indexRouting,
-        int id,
-        @Nullable String routing,
-        boolean storeRoutingAsDocValues
-    ) {
+    private Iterable<IndexableField> topLevel(IndexRouting indexRouting, int id, @Nullable String routing) {
         LuceneDocument topLevel = new LuceneDocument();
         topLevel.add(new StringField(IdFieldMapper.NAME, Uid.encodeId(Integer.toString(id)), Field.Store.YES));
         topLevel.add(new SortedNumericDocValuesField("shard_id", shardId(indexRouting, id, routing)));
         if (routing != null) {
-            if (storeRoutingAsDocValues) {
-                topLevel.add(SortedDocValuesField.indexedField(RoutingFieldMapper.NAME, new BytesRef(routing)));
-            } else {
-                topLevel.add(new StringField(RoutingFieldMapper.NAME, routing, Field.Store.YES));
-            }
+            topLevel.add(new StringField(RoutingFieldMapper.NAME, routing, Field.Store.YES));
         }
         SeqNoFieldMapper.SequenceIDFields.emptySeqID(SeqNoFieldMapper.SeqNoIndexOptions.POINTS_AND_DOC_VALUES).addFields(topLevel);
         return topLevel;

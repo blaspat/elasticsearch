@@ -46,7 +46,6 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static org.elasticsearch.xpack.inference.services.ServiceFields.MODEL_ID;
 import static org.elasticsearch.xpack.inference.services.ServiceUtils.createInvalidModelException;
@@ -206,17 +205,17 @@ public class VoyageAIService extends SenderService<VoyageAIModel> implements Rer
     public Model updateModelWithEmbeddingDetails(Model model, int embeddingSize) {
         if (model instanceof VoyageAIEmbeddingsModel embeddingsModel) {
             var serviceSettings = embeddingsModel.getServiceSettings();
-
-            var modelId = serviceSettings.modelId();
-            var rateLimitSettings = serviceSettings.rateLimitSettings();
-            var embeddingType = serviceSettings.embeddingType();
-            var similarityToUse = Objects.requireNonNullElse(serviceSettings.similarity(), defaultSimilarity());
+            var similarityFromModel = serviceSettings.similarity();
+            var similarityToUse = similarityFromModel == null ? defaultSimilarity() : similarityFromModel;
             var maxInputTokens = serviceSettings.maxInputTokens();
             var dimensionSetByUser = serviceSettings.dimensionsSetByUser();
+
             var updatedServiceSettings = new VoyageAIEmbeddingsServiceSettings(
-                modelId,
-                rateLimitSettings,
-                embeddingType,
+                new VoyageAICommonServiceSettings(
+                    serviceSettings.getCommonSettings().modelId(),
+                    serviceSettings.getCommonSettings().rateLimitSettings()
+                ),
+                serviceSettings.getEmbeddingType(),
                 similarityToUse,
                 embeddingSize,
                 maxInputTokens,

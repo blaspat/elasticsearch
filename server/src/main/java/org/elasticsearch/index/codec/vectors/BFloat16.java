@@ -9,11 +9,8 @@
 
 package org.elasticsearch.index.codec.vectors;
 
-import org.elasticsearch.simdvec.BFloat16Support;
-import org.elasticsearch.simdvec.ESVectorUtil;
+import org.apache.lucene.util.BitUtil;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 
 public final class BFloat16 {
@@ -21,28 +18,48 @@ public final class BFloat16 {
     public static final int BYTES = Short.BYTES;
 
     public static short floatToBFloat16(float f) {
-        return BFloat16Support.floatToBFloat16(f);
+        // this rounds towards even
+        // zero - zero exp, zero fraction
+        // denormal - zero exp, non-zero fraction
+        // infinity - all-1 exp, zero fraction
+        // NaN - all-1 exp, non-zero fraction
+
+        // note that floatToIntBits doesn't maintain specific NaN values,
+        // unlike floatToRawIntBits, but instead can return different NaN bit patterns.
+        // this means that a NaN is unlikely to be turned into infinity by rounding
+
+        int bits = Float.floatToIntBits(f);
+        // with thanks to https://github.com/microsoft/onnxruntime Fp16Conversions
+        int roundingBias = 0x7fff + ((bits >> 16) & 1);
+        bits += roundingBias;
+        return (short) (bits >> 16);
     }
 
     public static float truncateToBFloat16(float f) {
-        return BFloat16Support.truncateToBFloat16(f);
+        return Float.intBitsToFloat(floatToBFloat16(f) << 16);
     }
 
     public static float bFloat16ToFloat(short bf) {
-        return BFloat16Support.bFloat16ToFloat(bf);
+        return Float.intBitsToFloat(bf << 16);
     }
 
     public static void floatToBFloat16(float[] floats, ShortBuffer bFloats) {
-        ESVectorUtil.floatToBFloat16(floats, bFloats);
+        for (float v : floats) {
+            bFloats.put(floatToBFloat16(v));
+        }
     }
 
     public static void bFloat16ToFloat(byte[] bfBytes, float[] floats) {
         assert floats.length * 2 == bfBytes.length;
-        ESVectorUtil.bFloat16ToFloat(ByteBuffer.wrap(bfBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(), floats);
+        for (int i = 0; i < floats.length; i++) {
+            floats[i] = bFloat16ToFloat((short) BitUtil.VH_LE_SHORT.get(bfBytes, i * 2));
+        }
     }
 
     public static void bFloat16ToFloat(ShortBuffer bFloats, float[] floats) {
-        ESVectorUtil.bFloat16ToFloat(bFloats, floats);
+        for (int i = 0; i < floats.length; i++) {
+            floats[i] = bFloat16ToFloat(bFloats.get());
+        }
     }
 
     private BFloat16() {}

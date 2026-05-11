@@ -12,6 +12,7 @@ import org.elasticsearch.plugins.Plugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourcePlugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourceValidator;
 import org.elasticsearch.xpack.esql.datasources.spi.FileDataSourceValidator;
+import org.elasticsearch.xpack.esql.datasources.spi.StorageProvider;
 import org.elasticsearch.xpack.esql.datasources.spi.StorageProviderFactory;
 
 import java.util.Map;
@@ -31,11 +32,21 @@ public class S3DataSourcePlugin extends Plugin implements DataSourcePlugin {
 
     @Override
     public Map<String, StorageProviderFactory> storageProviders(Settings settings, ExecutorService executor) {
-        StorageProviderFactory s3Factory = StorageProviderFactory.of(
-            () -> new S3StorageProvider(null),
-            S3Configuration::fromQueryConfig,
-            S3StorageProvider::new
-        );
+        StorageProviderFactory s3Factory = new StorageProviderFactory() {
+            @Override
+            public StorageProvider create(Settings settings) {
+                return new S3StorageProvider(null);
+            }
+
+            @Override
+            public StorageProvider create(Settings settings, Map<String, Object> config) {
+                if (config == null || config.isEmpty()) {
+                    return create(settings);
+                }
+                S3Configuration s3Config = S3Configuration.fromMap(config);
+                return new S3StorageProvider(s3Config);
+            }
+        };
         return Map.of("s3", s3Factory, "s3a", s3Factory, "s3n", s3Factory);
     }
 

@@ -36,27 +36,18 @@ dependencies {
   clusterModules project(':test:external-modules:test-apm-integration')
 }
 
-// Tests that consume a BWC distribution. Run only in BWC-aware tasks; excluded from regular javaRestTest.
-def bwcAwareTests = [
-  '**/RemoteClusterSecurityBWCToRCS1ClusterRestIT.class',
-  '**/RemoteClusterSecurityBWCToRCS2ClusterRestIT.class'
-]
-
 tasks.named("javaRestTest") {
   enabled = true
-  bwcAwareTests.each { exclude it }
-}
-
-tasks.named("bcUpgradeTest") {
-  // Other tests in this module build their own current-version clusters and would just rerun
-  // javaRestTest under bcUpgradeTest, doubling the failure surface for no extra coverage.
-  bwcAwareTests.each { include it }
+  // This is tested explicitly in bwc test tasks.
+  exclude '**/RemoteClusterSecurityBWCToRCS1ClusterRestIT.class'
+  exclude '**/RemoteClusterSecurityBWCToRCS2ClusterRestIT.class'
 }
 
 buildParams.bwcVersions.withWireCompatible() { bwcVersion, baseName ->
   tasks.register(bwcTaskName(bwcVersion), StandaloneRestIntegTestTask) {
     usesBwcDistribution(bwcVersion)
     systemProperty("tests.old_cluster_version", bwcVersion)
-    bwcAwareTests.each { include it }
+    include '**/RemoteClusterSecurityBWCToRCS1ClusterRestIT.class'
+    include '**/RemoteClusterSecurityBWCToRCS2ClusterRestIT.class'
   }
 }

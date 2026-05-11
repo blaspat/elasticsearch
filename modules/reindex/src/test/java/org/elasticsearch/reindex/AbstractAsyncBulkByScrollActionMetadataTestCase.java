@@ -10,11 +10,11 @@
 package org.elasticsearch.reindex;
 
 import org.elasticsearch.index.reindex.AbstractAsyncBulkByScrollActionTestCase;
-import org.elasticsearch.index.reindex.AbstractBulkByPaginatedSearchRequest;
+import org.elasticsearch.index.reindex.AbstractBulkByScrollRequest;
 import org.elasticsearch.index.reindex.BulkByScrollResponse;
 
 public abstract class AbstractAsyncBulkByScrollActionMetadataTestCase<
-    Request extends AbstractBulkByPaginatedSearchRequest<Request>,
+    Request extends AbstractBulkByScrollRequest<Request>,
     Response extends BulkByScrollResponse> extends AbstractAsyncBulkByScrollActionTestCase<Request, Response> {
 
     protected PaginatedHitSource.BasicHit doc() {

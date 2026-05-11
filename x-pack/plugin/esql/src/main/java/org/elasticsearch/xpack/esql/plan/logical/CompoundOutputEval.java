@@ -47,9 +47,7 @@ public abstract class CompoundOutputEval<T extends CompoundOutputEval<T>> extend
         TelemetryAware,
         GeneratingPlan<CompoundOutputEval<T>>,
         PostAnalysisVerificationAware,
-        Streaming,
-        SortAgnostic,
-        SortPreserving {
+        Streaming {
 
     /**
      * The input by which the evaluation is performed.

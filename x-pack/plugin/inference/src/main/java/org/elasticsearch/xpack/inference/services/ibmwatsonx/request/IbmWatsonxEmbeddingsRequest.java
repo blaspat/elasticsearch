@@ -15,16 +15,16 @@ import org.elasticsearch.common.Strings;
 import org.elasticsearch.inference.TaskType;
 import org.elasticsearch.xcontent.XContentType;
 import org.elasticsearch.xpack.inference.common.Truncator;
+import org.elasticsearch.xpack.inference.external.request.DenseEmbeddingRequest;
 import org.elasticsearch.xpack.inference.external.request.HttpRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundDenseEmbeddingRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
 import org.elasticsearch.xpack.inference.services.ibmwatsonx.embeddings.IbmWatsonxEmbeddingsModel;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
-public class IbmWatsonxEmbeddingsRequest implements OutboundDenseEmbeddingRequest {
+public class IbmWatsonxEmbeddingsRequest implements DenseEmbeddingRequest {
 
     private final Truncator truncator;
     private final Truncator.TruncationResult truncationResult;
@@ -85,7 +85,7 @@ public class IbmWatsonxEmbeddingsRequest implements OutboundDenseEmbeddingReques
     }
 
     @Override
-    public OutboundRequest truncate() {
+    public Request truncate() {
         var truncatedInput = truncator.truncate(truncationResult.input());
 
         return new IbmWatsonxEmbeddingsRequest(truncator, truncatedInput, model);

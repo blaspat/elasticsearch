@@ -8,20 +8,20 @@
 package org.elasticsearch.xpack.inference.services.voyageai.embeddings;
 
 import org.elasticsearch.TransportVersion;
-import org.elasticsearch.common.Strings;
 import org.elasticsearch.common.ValidationException;
 import org.elasticsearch.common.io.stream.StreamInput;
 import org.elasticsearch.common.io.stream.StreamOutput;
 import org.elasticsearch.core.Nullable;
 import org.elasticsearch.index.mapper.vectors.DenseVectorFieldMapper;
 import org.elasticsearch.inference.ModelConfigurations;
+import org.elasticsearch.inference.ServiceSettings;
 import org.elasticsearch.inference.SimilarityMeasure;
 import org.elasticsearch.xcontent.XContentBuilder;
 import org.elasticsearch.xpack.inference.services.ConfigurationParseContext;
 import org.elasticsearch.xpack.inference.services.ServiceFields;
 import org.elasticsearch.xpack.inference.services.ServiceUtils;
-import org.elasticsearch.xpack.inference.services.settings.RateLimitSettings;
-import org.elasticsearch.xpack.inference.services.voyageai.VoyageAIServiceSettings;
+import org.elasticsearch.xpack.inference.services.settings.FilteredXContentObject;
+import org.elasticsearch.xpack.inference.services.voyageai.VoyageAICommonServiceSettings;
 
 import java.io.IOException;
 import java.util.EnumSet;
@@ -35,34 +35,26 @@ import static org.elasticsearch.xpack.inference.services.ServiceFields.SIMILARIT
 import static org.elasticsearch.xpack.inference.services.ServiceUtils.extractOptionalBoolean;
 import static org.elasticsearch.xpack.inference.services.ServiceUtils.extractOptionalEnum;
 import static org.elasticsearch.xpack.inference.services.ServiceUtils.extractOptionalPositiveInteger;
-import static org.elasticsearch.xpack.inference.services.ServiceUtils.extractRequiredString;
 import static org.elasticsearch.xpack.inference.services.ServiceUtils.extractSimilarity;
 
-public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
+public class VoyageAIEmbeddingsServiceSettings extends FilteredXContentObject implements ServiceSettings {
     public static final String NAME = "voyageai_embeddings_service_settings";
+    public static final VoyageAIEmbeddingsServiceSettings EMPTY_SETTINGS = new VoyageAIEmbeddingsServiceSettings(
+        null,
+        null,
+        null,
+        null,
+        null,
+        false
+    );
 
     private static final TransportVersion VOYAGE_AI_INTEGRATION_ADDED = TransportVersion.fromName("voyage_ai_integration_added");
-    private static final TransportVersion VOYAGE_AI_EMBEDDING_TYPE_NON_NULLABLE = TransportVersion.fromName(
-        "voyage_ai_embedding_type_non_nullable"
-    );
 
     public static VoyageAIEmbeddingsServiceSettings fromMap(Map<String, Object> map, ConfigurationParseContext context) {
         var validationException = new ValidationException();
+        var commonServiceSettings = VoyageAICommonServiceSettings.fromMap(map, context, validationException);
 
-        var modelId = extractRequiredString(map, ServiceFields.MODEL_ID, ModelConfigurations.SERVICE_SETTINGS, validationException);
-        var rateLimitSettings = extractRateLimitSettings(map, context, validationException);
-
-        var embeddingType = Objects.requireNonNullElse(
-            extractOptionalEnum(
-                map,
-                ServiceFields.EMBEDDING_TYPE,
-                ModelConfigurations.SERVICE_SETTINGS,
-                VoyageAIEmbeddingType::fromString,
-                EnumSet.allOf(VoyageAIEmbeddingType.class),
-                validationException
-            ),
-            VoyageAIEmbeddingType.FLOAT
-        );
+        var embeddingType = parseEmbeddingType(map, context, validationException);
 
         var similarity = extractSimilarity(map, ModelConfigurations.SERVICE_SETTINGS, validationException);
         var dimensions = extractOptionalPositiveInteger(map, DIMENSIONS, ModelConfigurations.SERVICE_SETTINGS, validationException);
@@ -94,8 +86,7 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
         validationException.throwIfValidationErrorsExist();
 
         return new VoyageAIEmbeddingsServiceSettings(
-            modelId,
-            rateLimitSettings,
+            commonServiceSettings,
             embeddingType,
             similarity,
             dimensions,
@@ -104,6 +95,28 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
         );
     }
 
+    static VoyageAIEmbeddingType parseEmbeddingType(
+        Map<String, Object> map,
+        ConfigurationParseContext context,
+        ValidationException validationException
+    ) {
+        return switch (context) {
+            case REQUEST, PERSISTENT -> Objects.requireNonNullElse(
+                extractOptionalEnum(
+                    map,
+                    ServiceFields.EMBEDDING_TYPE,
+                    ModelConfigurations.SERVICE_SETTINGS,
+                    VoyageAIEmbeddingType::fromString,
+                    EnumSet.allOf(VoyageAIEmbeddingType.class),
+                    validationException
+                ),
+                VoyageAIEmbeddingType.FLOAT
+            );
+
+        };
+    }
+
+    private final VoyageAICommonServiceSettings commonSettings;
     private final VoyageAIEmbeddingType embeddingType;
     private final SimilarityMeasure similarity;
     private final Integer dimensions;
@@ -111,33 +124,32 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
     private final boolean dimensionsSetByUser;
 
     public VoyageAIEmbeddingsServiceSettings(
-        String modelId,
-        @Nullable RateLimitSettings rateLimitSettings,
-        VoyageAIEmbeddingType embeddingType,
+        VoyageAICommonServiceSettings commonSettings,
+        @Nullable VoyageAIEmbeddingType embeddingType,
         @Nullable SimilarityMeasure similarity,
         @Nullable Integer dimensions,
         @Nullable Integer maxInputTokens,
         boolean dimensionsSetByUser
     ) {
-        super(modelId, rateLimitSettings);
+        this.commonSettings = commonSettings;
         this.similarity = similarity;
         this.dimensions = dimensions;
         this.maxInputTokens = maxInputTokens;
-        this.embeddingType = Objects.requireNonNull(embeddingType);
+        this.embeddingType = embeddingType;
         this.dimensionsSetByUser = dimensionsSetByUser;
     }
 
     public VoyageAIEmbeddingsServiceSettings(StreamInput in) throws IOException {
-        super(in);
+        this.commonSettings = new VoyageAICommonServiceSettings(in);
         this.similarity = in.readOptionalEnum(SimilarityMeasure.class);
         this.dimensions = in.readOptionalVInt();
         this.maxInputTokens = in.readOptionalVInt();
-        if (VOYAGE_AI_EMBEDDING_TYPE_NON_NULLABLE.supports(in.getTransportVersion())) {
-            this.embeddingType = in.readEnum(VoyageAIEmbeddingType.class);
-        } else {
-            this.embeddingType = Objects.requireNonNullElse(in.readOptionalEnum(VoyageAIEmbeddingType.class), VoyageAIEmbeddingType.FLOAT);
-        }
+        this.embeddingType = Objects.requireNonNullElse(in.readOptionalEnum(VoyageAIEmbeddingType.class), VoyageAIEmbeddingType.FLOAT);
         this.dimensionsSetByUser = in.readBoolean();
+    }
+
+    public VoyageAICommonServiceSettings getCommonSettings() {
+        return commonSettings;
     }
 
     @Override
@@ -155,8 +167,15 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
     }
 
     @Override
+    public String modelId() {
+        return commonSettings.modelId();
+    }
+
+    @Override
     public VoyageAIEmbeddingsServiceSettings updateServiceSettings(Map<String, Object> serviceSettings) {
         var validationException = new ValidationException();
+
+        var updatedCommonSettings = this.commonSettings.updateCommonServiceSettings(serviceSettings, validationException);
 
         var extractedMaxInputTokens = extractOptionalPositiveInteger(
             serviceSettings,
@@ -165,18 +184,10 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
             validationException
         );
 
-        var extractedRateLimitSettings = RateLimitSettings.of(
-            serviceSettings,
-            this.rateLimitSettings(),
-            validationException,
-            ConfigurationParseContext.REQUEST
-        );
-
         validationException.throwIfValidationErrorsExist();
 
         return new VoyageAIEmbeddingsServiceSettings(
-            this.modelId(),
-            extractedRateLimitSettings,
+            updatedCommonSettings,
             this.embeddingType,
             this.similarity,
             this.dimensions,
@@ -185,13 +196,13 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
         );
     }
 
-    public VoyageAIEmbeddingType embeddingType() {
+    public VoyageAIEmbeddingType getEmbeddingType() {
         return embeddingType;
     }
 
     @Override
     public DenseVectorFieldMapper.ElementType elementType() {
-        return embeddingType.toElementType();
+        return embeddingType == null ? DenseVectorFieldMapper.ElementType.FLOAT : embeddingType.toElementType();
     }
 
     @Override
@@ -207,15 +218,8 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
     @Override
     public XContentBuilder toXContent(XContentBuilder builder, Params params) throws IOException {
         builder.startObject();
-        toXContentFragmentOfExposedFields(builder, params);
-        builder.field(DIMENSIONS_SET_BY_USER, dimensionsSetByUser);
-        builder.endObject();
-        return builder;
-    }
 
-    @Override
-    protected XContentBuilder toXContentFragmentOfExposedFields(XContentBuilder builder, Params params) throws IOException {
-        super.toXContentFragmentOfExposedFields(builder, params);
+        builder = commonSettings.toXContentFragment(builder, params);
         if (similarity != null) {
             builder.field(SIMILARITY, similarity);
         }
@@ -225,7 +229,17 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
         if (maxInputTokens != null) {
             builder.field(MAX_INPUT_TOKENS, maxInputTokens);
         }
-        builder.field(ServiceFields.EMBEDDING_TYPE, embeddingType);
+        if (embeddingType != null) {
+            builder.field(ServiceFields.EMBEDDING_TYPE, embeddingType);
+        }
+        builder.endObject();
+        return builder;
+    }
+
+    @Override
+    protected XContentBuilder toXContentFragmentOfExposedFields(XContentBuilder builder, Params params) throws IOException {
+        commonSettings.toXContentFragmentOfExposedFields(builder, params);
+
         return builder;
     }
 
@@ -242,15 +256,11 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
 
     @Override
     public void writeTo(StreamOutput out) throws IOException {
-        super.writeTo(out);
+        commonSettings.writeTo(out);
         out.writeOptionalEnum(similarity);
         out.writeOptionalVInt(dimensions);
         out.writeOptionalVInt(maxInputTokens);
-        if (VOYAGE_AI_EMBEDDING_TYPE_NON_NULLABLE.supports(out.getTransportVersion())) {
-            out.writeEnum(embeddingType);
-        } else {
-            out.writeOptionalEnum(embeddingType);
-        }
+        out.writeOptionalEnum(embeddingType);
         out.writeBoolean(dimensionsSetByUser);
     }
 
@@ -259,8 +269,7 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         VoyageAIEmbeddingsServiceSettings that = (VoyageAIEmbeddingsServiceSettings) o;
-        return Objects.equals(modelId(), that.modelId())
-            && Objects.equals(rateLimitSettings(), that.rateLimitSettings())
+        return Objects.equals(commonSettings, that.commonSettings)
             && Objects.equals(similarity, that.similarity)
             && Objects.equals(dimensions, that.dimensions)
             && Objects.equals(maxInputTokens, that.maxInputTokens)
@@ -270,11 +279,6 @@ public class VoyageAIEmbeddingsServiceSettings extends VoyageAIServiceSettings {
 
     @Override
     public int hashCode() {
-        return Objects.hash(modelId(), rateLimitSettings(), similarity, dimensions, maxInputTokens, embeddingType, dimensionsSetByUser);
-    }
-
-    @Override
-    public String toString() {
-        return Strings.toString(this);
+        return Objects.hash(commonSettings, similarity, dimensions, maxInputTokens, embeddingType, dimensionsSetByUser);
     }
 }

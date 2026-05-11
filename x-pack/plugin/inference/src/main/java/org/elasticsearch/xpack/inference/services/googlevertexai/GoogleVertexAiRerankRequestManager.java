@@ -63,10 +63,10 @@ public class GoogleVertexAiRerankRequestManager extends GoogleVertexAiRequestMan
         Supplier<Boolean> hasRequestCompletedFunction,
         ActionListener<InferenceServiceResults> listener
     ) {
-        var rerankInput = inferenceInputs.castTo(QueryAndDocsInputs.class);
+        var rerankInput = QueryAndDocsInputs.of(inferenceInputs);
         GoogleVertexAiRerankRequest request = new GoogleVertexAiRerankRequest(
-            rerankInput.getQueryAsString(),
-            rerankInput.getDocsAsStrings(),
+            rerankInput.getQuery(),
+            rerankInput.getChunks(),
             rerankInput.getReturnDocuments(),
             rerankInput.getTopN(),
             model

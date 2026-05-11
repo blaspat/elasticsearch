@@ -112,10 +112,7 @@ public class TransportResetTransformAction extends AcknowledgedTransportMasterNo
             return;
         }
 
-        final boolean transformIsRunning = TransformTask.getTransformTask(
-            request.getId(),
-            projectResolver.getProjectMetadata(state)
-        ) != null;
+        final boolean transformIsRunning = TransformTask.getTransformTask(request.getId(), state) != null;
         if (transformIsRunning && request.isForce() == false) {
             listener.onFailure(
                 new ElasticsearchStatusException(

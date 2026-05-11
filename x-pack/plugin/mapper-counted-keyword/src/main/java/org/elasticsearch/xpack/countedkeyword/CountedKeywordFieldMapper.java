@@ -277,16 +277,13 @@ public class CountedKeywordFieldMapper extends FieldMapper {
     }
 
     public static class Builder extends FieldMapper.Builder {
-        private final Parameter<Boolean> indexed;
+        private final Parameter<Boolean> indexed = Parameter.indexParam(m -> toType(m).fieldType == FIELD_TYPE_INDEXED, true);
         private final Parameter<Map<String, String>> meta = Parameter.metaParam();
         private final SourceKeepMode indexSourceKeepMode;
-        private final boolean indexDisabledByDefault;
 
-        protected Builder(String name, SourceKeepMode indexSourceKeepMode, boolean indexDisabledByDefault) {
+        protected Builder(String name, SourceKeepMode indexSourceKeepMode) {
             super(name);
-            this.indexed = Parameter.indexParam(m -> toType(m).fieldType == FIELD_TYPE_INDEXED, indexDisabledByDefault == false);
             this.indexSourceKeepMode = indexSourceKeepMode;
-            this.indexDisabledByDefault = indexDisabledByDefault;
         }
 
         @Override
@@ -321,8 +318,7 @@ public class CountedKeywordFieldMapper extends FieldMapper {
                 ),
                 builderParams(this, context),
                 countFieldMapper,
-                indexSourceKeepMode,
-                indexDisabledByDefault
+                indexSourceKeepMode
             );
         }
     }
@@ -403,17 +399,12 @@ public class CountedKeywordFieldMapper extends FieldMapper {
     }
 
     public static TypeParser PARSER = new TypeParser(
-        (n, c) -> new CountedKeywordFieldMapper.Builder(
-            n,
-            c.getIndexSettings().sourceKeepMode(),
-            c.getIndexSettings().isIndexDisabledByDefault()
-        )
+        (n, c) -> new CountedKeywordFieldMapper.Builder(n, c.getIndexSettings().sourceKeepMode())
     );
 
     private final FieldType fieldType;
     private final BinaryFieldMapper countFieldMapper;
     private final SourceKeepMode indexSourceKeepMode;
-    private final boolean indexDisabledByDefault;
 
     protected CountedKeywordFieldMapper(
         String simpleName,
@@ -421,14 +412,12 @@ public class CountedKeywordFieldMapper extends FieldMapper {
         MappedFieldType mappedFieldType,
         BuilderParams builderParams,
         BinaryFieldMapper countFieldMapper,
-        SourceKeepMode indexSourceKeepMode,
-        boolean indexDisabledByDefault
+        SourceKeepMode indexSourceKeepMode
     ) {
         super(simpleName, mappedFieldType, builderParams);
         this.fieldType = fieldType;
         this.countFieldMapper = countFieldMapper;
         this.indexSourceKeepMode = indexSourceKeepMode;
-        this.indexDisabledByDefault = indexDisabledByDefault;
     }
 
     @Override
@@ -512,7 +501,7 @@ public class CountedKeywordFieldMapper extends FieldMapper {
 
     @Override
     public FieldMapper.Builder getMergeBuilder() {
-        return new Builder(leafName(), indexSourceKeepMode, indexDisabledByDefault).init(this);
+        return new Builder(leafName(), indexSourceKeepMode).init(this);
     }
 
     @Override

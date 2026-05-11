@@ -28,9 +28,7 @@ import static org.elasticsearch.inference.InferenceString.EMBEDDING_AUDIO_VIDEO_
 import static org.elasticsearch.inference.InferenceString.FORMAT_FIELD;
 import static org.elasticsearch.inference.InferenceString.TYPE_FIELD;
 import static org.elasticsearch.inference.InferenceString.VALUE_FIELD;
-import static org.elasticsearch.inference.InferenceString.fromStringList;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
 public class InferenceStringTests extends AbstractBWCSerializationTestCase<InferenceString> {
@@ -315,19 +313,6 @@ public class InferenceStringTests extends AbstractBWCSerializationTestCase<Infer
         }
     }
 
-    public void testFromStringList_CreatesExpectedList() {
-        var strings = randomList(1, 5, () -> randomAlphanumericOfLength(8));
-        var inferenceStrings = fromStringList(strings);
-
-        assertThat(inferenceStrings, hasSize(strings.size()));
-        for (int i = 0; i < strings.size(); ++i) {
-            var inferenceString = inferenceStrings.get(i);
-            assertThat(inferenceString.dataType(), is(DataType.TEXT));
-            assertThat(inferenceString.dataFormat(), is(DataFormat.TEXT));
-            assertThat(inferenceString.value(), is(strings.get(i)));
-        }
-    }
-
     public void testToStringList_withAllTextInferenceStrings() {
         var rawStrings = List.of("one", "two", "three", "four");
         var inferenceStrings = rawStrings.stream().map(s -> new InferenceString(DataType.TEXT, s)).toList();
@@ -374,11 +359,7 @@ public class InferenceStringTests extends AbstractBWCSerializationTestCase<Infer
     }
 
     public static InferenceString createRandom() {
-        return createRandomUsingDataTypes(EnumSet.allOf(DataType.class));
-    }
-
-    public static InferenceString createRandomUsingDataTypes(EnumSet<DataType> dataTypes) {
-        DataType dataType = randomFrom(dataTypes);
+        DataType dataType = randomFrom(DataType.values());
         DataFormat format = randomBoolean() ? randomFrom(dataType.getSupportedFormats()) : null;
         var value = convertToDataURIIfNeeded(dataType, format, randomAlphanumericOfLength(10));
         return new InferenceString(dataType, format, value);

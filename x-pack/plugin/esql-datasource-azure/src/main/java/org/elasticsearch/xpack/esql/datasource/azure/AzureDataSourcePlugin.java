@@ -12,6 +12,7 @@ import org.elasticsearch.plugins.Plugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourcePlugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourceValidator;
 import org.elasticsearch.xpack.esql.datasources.spi.FileDataSourceValidator;
+import org.elasticsearch.xpack.esql.datasources.spi.StorageProvider;
 import org.elasticsearch.xpack.esql.datasources.spi.StorageProviderFactory;
 
 import java.util.Map;
@@ -37,11 +38,21 @@ public class AzureDataSourcePlugin extends Plugin implements DataSourcePlugin {
 
     @Override
     public Map<String, StorageProviderFactory> storageProviders(Settings settings) {
-        StorageProviderFactory azureFactory = StorageProviderFactory.of(
-            () -> new AzureStorageProvider((AzureConfiguration) null),
-            AzureConfiguration::fromQueryConfig,
-            AzureStorageProvider::new
-        );
+        StorageProviderFactory azureFactory = new StorageProviderFactory() {
+            @Override
+            public StorageProvider create(Settings settings) {
+                return new AzureStorageProvider((AzureConfiguration) null);
+            }
+
+            @Override
+            public StorageProvider create(Settings settings, Map<String, Object> config) {
+                if (config == null || config.isEmpty()) {
+                    return create(settings);
+                }
+                AzureConfiguration azureConfig = AzureConfiguration.fromMap(config);
+                return new AzureStorageProvider(azureConfig);
+            }
+        };
         return Map.of("wasbs", azureFactory, "wasb", azureFactory);
     }
 

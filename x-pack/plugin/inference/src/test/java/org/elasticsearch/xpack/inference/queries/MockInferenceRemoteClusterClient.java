@@ -16,8 +16,6 @@ import org.elasticsearch.cluster.metadata.IndexMetadata;
 import org.elasticsearch.cluster.metadata.InferenceFieldMetadata;
 import org.elasticsearch.core.Nullable;
 import org.elasticsearch.inference.InferenceResults;
-import org.elasticsearch.inference.InferenceString;
-import org.elasticsearch.inference.InferenceStringGroup;
 import org.elasticsearch.inference.MinimalServiceSettings;
 import org.elasticsearch.transport.Transport;
 import org.elasticsearch.transport.TransportResponse;
@@ -77,11 +75,11 @@ public class MockInferenceRemoteClusterClient implements RemoteClusterClient {
             final Map<String, Float> fields = getInferenceFieldsRequest.fields();
             final boolean resolveWildcards = getInferenceFieldsRequest.resolveWildcards();
             final boolean useDefaultFields = getInferenceFieldsRequest.useDefaultFields();
-            final InferenceStringGroup input = getInferenceFieldsRequest.input();
+            final String query = getInferenceFieldsRequest.query();
 
             try {
                 var inferenceFieldsMap = getInferenceFieldsMap(indices, fields, resolveWildcards, useDefaultFields);
-                var inferenceResultsMap = getInferenceResultsMap(inferenceFieldsMap, input);
+                var inferenceResultsMap = getInferenceResultsMap(inferenceFieldsMap, query);
                 actionListener.onResponse(new GetInferenceFieldsInternalAction.Response(inferenceFieldsMap, inferenceResultsMap));
             } catch (Exception e) {
                 actionListener.onFailure(e);
@@ -134,17 +132,9 @@ public class MockInferenceRemoteClusterClient implements RemoteClusterClient {
 
     private Map<String, InferenceResults> getInferenceResultsMap(
         Map<String, List<GetInferenceFieldsInternalAction.ExtendedInferenceFieldMetadata>> inferenceFieldsMap,
-        @Nullable InferenceStringGroup input
+        @Nullable String query
     ) {
-        if (input == null) {
-            return Map.of();
-        }
-
-        // Extract a string key from the input for the mock generator. For text, use the text value directly.
-        // For non-text (e.g. images), use "dataType:value" to produce a deterministic but distinct key.
-        InferenceString firstString = input.inferenceStrings().getFirst();
-        String inputKey = firstString.isText() ? firstString.value() : firstString.dataType() + ":" + firstString.value();
-        if (inputKey.isBlank()) {
+        if (query == null || query.isBlank()) {
             return Map.of();
         }
 
@@ -156,7 +146,7 @@ public class MockInferenceRemoteClusterClient implements RemoteClusterClient {
 
         Map<String, InferenceResults> inferenceResultsMap = new HashMap<>(inferenceIds.size());
         inferenceIds.forEach(inferenceId -> {
-            InferenceResults inferenceResults = inferenceGenerator.generate(inferenceId, inputKey);
+            InferenceResults inferenceResults = inferenceGenerator.generate(inferenceId, query);
             inferenceResultsMap.put(inferenceId, inferenceResults);
         });
 

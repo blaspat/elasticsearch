@@ -54,13 +54,13 @@ public class IbmWatsonxRerankRequestManager extends IbmWatsonxRequestManager {
         Supplier<Boolean> hasRequestCompletedFunction,
         ActionListener<InferenceServiceResults> listener
     ) {
-        var rerankInput = inferenceInputs.castTo(QueryAndDocsInputs.class);
+        var rerankInput = QueryAndDocsInputs.of(inferenceInputs);
 
         execute(
             new ExecutableInferenceRequest(
                 requestSender,
                 logger,
-                getRerankRequest(rerankInput.getQueryAsString(), rerankInput.getDocsAsStrings(), model),
+                getRerankRequest(rerankInput.getQuery(), rerankInput.getChunks(), model),
                 HANDLER,
                 hasRequestCompletedFunction,
                 listener

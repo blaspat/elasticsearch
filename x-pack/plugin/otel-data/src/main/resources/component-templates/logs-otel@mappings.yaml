@@ -21,7 +21,8 @@ template:
             type: keyword
             ignore_above: 1024
           exception.message:
-            type: match_only_text
+            type: keyword
+            ignore_above: 1024
           exception.stacktrace:
             type: wildcard
             fields:

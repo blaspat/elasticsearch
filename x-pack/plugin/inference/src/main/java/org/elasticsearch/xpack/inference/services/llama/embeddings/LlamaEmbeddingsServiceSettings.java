@@ -18,6 +18,7 @@ import org.elasticsearch.inference.ServiceSettings;
 import org.elasticsearch.inference.SimilarityMeasure;
 import org.elasticsearch.xcontent.XContentBuilder;
 import org.elasticsearch.xpack.inference.services.ConfigurationParseContext;
+import org.elasticsearch.xpack.inference.services.llama.LlamaService;
 import org.elasticsearch.xpack.inference.services.settings.FilteredXContentObject;
 import org.elasticsearch.xpack.inference.services.settings.RateLimitSettings;
 
@@ -75,7 +76,7 @@ public class LlamaEmbeddingsServiceSettings extends FilteredXContentObject imple
             ModelConfigurations.SERVICE_SETTINGS,
             validationException
         );
-        var rateLimitSettings = RateLimitSettings.of(map, DEFAULT_RATE_LIMIT_SETTINGS, validationException, context);
+        var rateLimitSettings = RateLimitSettings.of(map, DEFAULT_RATE_LIMIT_SETTINGS, validationException, LlamaService.NAME, context);
 
         validationException.throwIfValidationErrorsExist();
 
@@ -96,6 +97,7 @@ public class LlamaEmbeddingsServiceSettings extends FilteredXContentObject imple
             serviceSettings,
             this.rateLimitSettings,
             validationException,
+            LlamaService.NAME,
             ConfigurationParseContext.REQUEST
         );
 

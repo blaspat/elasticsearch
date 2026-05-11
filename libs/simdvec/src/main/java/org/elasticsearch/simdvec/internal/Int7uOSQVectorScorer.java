@@ -105,8 +105,6 @@ public abstract sealed class Int7uOSQVectorScorer extends RandomVectorScorer.Abs
     final float additionalCorrection;
     final int quantizedComponentSum;
     final FixedSizeScratch scratch;
-    final AddressesScratch addrsScratch = new AddressesScratch();
-    final OffsetsScratch offsetsScratch = new OffsetsScratch();
 
     Int7uOSQVectorScorer(
         IndexInput input,
@@ -151,13 +149,13 @@ public abstract sealed class Int7uOSQVectorScorer extends RandomVectorScorer.Abs
             return Float.NEGATIVE_INFINITY;
         }
 
-        long[] offsets = offsetsScratch.get(numNodes);
+        long[] offsets = new long[numNodes];
         for (int i = 0; i < numNodes; i++) {
             offsets[i] = (long) nodes[i] * vectorPitch;
         }
 
         float[] maxScore = new float[] { Float.NEGATIVE_INFINITY };
-        boolean resolved = IndexInputUtils.withSliceAddresses(input, offsets, vectorByteSize, numNodes, addrsScratch::get, addrs -> {
+        boolean resolved = IndexInputUtils.withSliceAddresses(input, offsets, vectorByteSize, numNodes, addrs -> {
             var scoresSeg = MemorySegment.ofArray(scores);
             dotProductI7uBulkSparse(addrs, query, vectorByteSize, numNodes, scoresSeg);
             maxScore[0] = applyCorrectionsBulk(scores, nodes, numNodes);

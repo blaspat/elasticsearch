@@ -45,11 +45,11 @@ public class HttpDataSourcePlugin extends Plugin implements DataSourcePlugin {
     public Map<String, StorageProviderFactory> storageProviders(Settings settings, ExecutorService executor) {
         return Map.of(
             "http",
-            StorageProviderFactory.noConfigKeys(() -> new HttpStorageProvider(HttpConfiguration.defaults(), executor)),
+            s -> new HttpStorageProvider(HttpConfiguration.defaults(), executor),
             "https",
-            StorageProviderFactory.noConfigKeys(() -> new HttpStorageProvider(HttpConfiguration.defaults(), executor)),
+            s -> new HttpStorageProvider(HttpConfiguration.defaults(), executor),
             "file",
-            StorageProviderFactory.noConfigKeys(LocalStorageProvider::new)
+            s -> new LocalStorageProvider()
         );
     }
 }

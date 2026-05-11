@@ -17,8 +17,8 @@ public class RequestTests {
 
     private RequestTests() {}
 
-    public static OutboundRequest mockRequest(String modelId) {
-        var request = mock(OutboundRequest.class);
+    public static Request mockRequest(String modelId) {
+        var request = mock(Request.class);
         when(request.getInferenceEntityId()).thenReturn(modelId);
 
         return request;
@@ -26,15 +26,15 @@ public class RequestTests {
 
     /**
      * Synchronously obtain the {@link HttpRequest} from {@code request} by calling
-     * {@link OutboundRequest#createHttpRequest} and blocking on the result. For use in tests that
+     * {@link Request#createHttpRequest} and blocking on the result. For use in tests that
      * assert on the built HTTP request without restructuring to async.
      *
-     * @param outboundRequest the request to build
+     * @param request the request to build
      * @return the built HTTP request
      */
-    public static HttpRequest getHttpRequestSync(OutboundRequest outboundRequest) {
+    public static HttpRequest getHttpRequestSync(Request request) {
         var future = new PlainActionFuture<HttpRequest>();
-        outboundRequest.createHttpRequest(future);
+        request.createHttpRequest(future);
         return future.actionGet(ESTestCase.TEST_REQUEST_TIMEOUT);
     }
 }

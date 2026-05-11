@@ -21,8 +21,6 @@ import org.elasticsearch.action.support.tasks.TransportTasksAction;
 import org.elasticsearch.client.internal.Client;
 import org.elasticsearch.client.internal.ParentTaskAssigningClient;
 import org.elasticsearch.cluster.ClusterState;
-import org.elasticsearch.cluster.metadata.ProjectMetadata;
-import org.elasticsearch.cluster.project.ProjectResolver;
 import org.elasticsearch.cluster.service.ClusterService;
 import org.elasticsearch.common.Strings;
 import org.elasticsearch.common.settings.Settings;
@@ -74,7 +72,6 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
     private final TransformCheckpointService transformCheckpointService;
     private final Client client;
     private final Settings nodeSettings;
-    private final ProjectResolver projectResolver;
 
     @Inject
     public TransportGetTransformStatsAction(
@@ -84,8 +81,7 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
         TransformServices transformServices,
         ThreadPool threadPool,
         Client client,
-        Settings settings,
-        ProjectResolver projectResolver
+        Settings settings
     ) {
         super(
             GetTransformStatsAction.NAME,
@@ -100,7 +96,6 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
         this.transformCheckpointService = transformServices.checkpointService();
         this.client = client;
         this.nodeSettings = settings;
-        this.projectResolver = projectResolver;
     }
 
     @Override
@@ -205,8 +200,10 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
                 }
 
                 request.setExpandedIds(hitsAndIds.v2().v1());
-                final ProjectMetadata project = projectResolver.getProjectMetadata(clusterState);
-                final TransformNodeAssignments transformNodeAssignments = TransformNodes.transformTaskNodes(hitsAndIds.v2().v1(), project);
+                final TransformNodeAssignments transformNodeAssignments = TransformNodes.transformTaskNodes(
+                    hitsAndIds.v2().v1(),
+                    clusterState
+                );
 
                 ActionListener<Response> doExecuteListener = ActionListener.wrap(response -> {
                     PersistentTasksCustomMetadata tasksInProgress = clusterState.getMetadata()
@@ -398,12 +395,11 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
         AtomicInteger numberRemaining = new AtomicInteger(statsForTransformsWithoutTasks.size());
         AtomicBoolean isExceptionReported = new AtomicBoolean(false);
 
-        final ProjectMetadata project = projectResolver.getProjectMetadata(clusterState);
         statsForTransformsWithoutTasks.forEach(
             stat -> populateSingleStoppedTransformStat(stat, parentTaskId, request, ActionListener.wrap(checkpointingInfo -> {
                 synchronized (allStateAndStats) {
                     if (transformsWaitingForAssignment.contains(stat.getId())) {
-                        Assignment assignment = TransformNodes.getAssignment(stat.getId(), project);
+                        Assignment assignment = TransformNodes.getAssignment(stat.getId(), clusterState);
                         allStateAndStats.add(
                             new TransformStats(
                                 stat.getId(),
@@ -414,13 +410,16 @@ public class TransportGetTransformStatsAction extends TransportTasksAction<Trans
                                 checkpointingInfo,
                                 TransformHealthChecker.checkUnassignedTransform(
                                     stat.getId(),
-                                    project,
+                                    clusterState,
                                     stat.getTransformState().getAuthState()
                                 )
                             )
                         );
                     } else {
-                        final boolean transformPersistentTaskIsStillRunning = TransformTask.getTransformTask(stat.getId(), project) != null;
+                        final boolean transformPersistentTaskIsStillRunning = TransformTask.getTransformTask(
+                            stat.getId(),
+                            clusterState
+                        ) != null;
                         allStateAndStats.add(
                             new TransformStats(
                                 stat.getId(),

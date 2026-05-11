@@ -125,7 +125,7 @@ public abstract class BaseElasticsearchInternalService implements InferenceServi
             });
             subscribableListener.addTimeout(timeout, threadPool, inferenceExecutor);
             subscribableListener.addListener(ActionListener.wrap(started -> {
-                inferenceStats.deploymentDuration().withModel(model).withSuccess().record(timer.elapsedMillis());
+                inferenceStats.deploymentDuration().record(timer.elapsedMillis(), inferenceStats.serviceAndResponseAttributes(model, null));
                 finalListener.onResponse(started);
             }, e -> {
                 if (e instanceof ElasticsearchTimeoutException) {
@@ -138,10 +138,12 @@ public abstract class BaseElasticsearchInternalService implements InferenceServi
                             model.getInferenceEntityId()
                         )
                     );
-                    inferenceStats.deploymentDuration().withModel(model).withThrowable(timeoutException).record(timer.elapsedMillis());
+                    inferenceStats.deploymentDuration()
+                        .record(timer.elapsedMillis(), inferenceStats.serviceAndResponseAttributes(model, timeoutException));
                     finalListener.onFailure(timeoutException);
                 } else {
-                    inferenceStats.deploymentDuration().withModel(model).withThrowable(unwrapCause(e)).record(timer.elapsedMillis());
+                    inferenceStats.deploymentDuration()
+                        .record(timer.elapsedMillis(), inferenceStats.serviceAndResponseAttributes(model, unwrapCause(e)));
                     finalListener.onFailure(e);
                 }
             }));

@@ -7,9 +7,9 @@
 
 package org.elasticsearch.xpack.inference.services.alibabacloudsearch.request;
 
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
 
-public abstract class AlibabaCloudSearchRequest implements OutboundRequest {
+public abstract class AlibabaCloudSearchRequest implements Request {
     private final long startTime;
 
     public AlibabaCloudSearchRequest() {

@@ -166,7 +166,7 @@ public class CodecTests extends ESTestCase {
             similarityService,
             mapperRegistry,
             () -> null,
-            () -> false,
+            settings.getMode().idFieldMapperWithoutFieldData(),
             ScriptCompiler.NONE,
             bitsetFilterCache::getBitSetProducer,
             MapperMetrics.NOOP,

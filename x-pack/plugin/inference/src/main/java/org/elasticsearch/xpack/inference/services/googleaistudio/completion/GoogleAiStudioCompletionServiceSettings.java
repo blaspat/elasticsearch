@@ -17,6 +17,7 @@ import org.elasticsearch.inference.ServiceSettings;
 import org.elasticsearch.xcontent.XContentBuilder;
 import org.elasticsearch.xpack.inference.services.ConfigurationParseContext;
 import org.elasticsearch.xpack.inference.services.googleaistudio.GoogleAiStudioRateLimitServiceSettings;
+import org.elasticsearch.xpack.inference.services.googleaistudio.GoogleAiStudioService;
 import org.elasticsearch.xpack.inference.services.settings.FilteredXContentObject;
 import org.elasticsearch.xpack.inference.services.settings.RateLimitSettings;
 
@@ -44,7 +45,13 @@ public class GoogleAiStudioCompletionServiceSettings extends FilteredXContentObj
         var validationException = new ValidationException();
 
         var modelId = extractRequiredString(map, MODEL_ID, ModelConfigurations.SERVICE_SETTINGS, validationException);
-        var rateLimitSettings = RateLimitSettings.of(map, DEFAULT_RATE_LIMIT_SETTINGS, validationException, context);
+        var rateLimitSettings = RateLimitSettings.of(
+            map,
+            DEFAULT_RATE_LIMIT_SETTINGS,
+            validationException,
+            GoogleAiStudioService.NAME,
+            context
+        );
 
         validationException.throwIfValidationErrorsExist();
 
@@ -72,6 +79,7 @@ public class GoogleAiStudioCompletionServiceSettings extends FilteredXContentObj
             serviceSettings,
             this.rateLimitSettings,
             validationException,
+            GoogleAiStudioService.NAME,
             ConfigurationParseContext.REQUEST
         );
 

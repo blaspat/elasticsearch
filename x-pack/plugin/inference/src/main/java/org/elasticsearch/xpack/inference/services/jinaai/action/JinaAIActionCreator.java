@@ -89,8 +89,8 @@ public class JinaAIActionCreator implements JinaAIActionVisitor {
             overriddenModel,
             RERANK_HANDLER,
             (rerankInput) -> new JinaAIRerankRequest(
-                rerankInput.getQueryAsString(),
-                rerankInput.getDocsAsStrings(),
+                rerankInput.getQuery(),
+                rerankInput.getChunks(),
                 rerankInput.getReturnDocuments(),
                 rerankInput.getTopN(),
                 overriddenModel

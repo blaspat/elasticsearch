@@ -14,7 +14,6 @@ import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.action.support.ActionFilters;
 import org.elasticsearch.client.internal.Client;
 import org.elasticsearch.cluster.ClusterState;
-import org.elasticsearch.cluster.project.ProjectResolver;
 import org.elasticsearch.cluster.service.ClusterService;
 import org.elasticsearch.common.regex.Regex;
 import org.elasticsearch.core.Strings;
@@ -68,7 +67,6 @@ public class TransportGetTransformAction extends AbstractTransportGetResourcesAc
     private final ClusterService clusterService;
     private final Client client;
     private final TransformParsingContext transformParsingContext;
-    private final ProjectResolver projectResolver;
 
     @Inject
     public TransportGetTransformAction(
@@ -77,8 +75,7 @@ public class TransportGetTransformAction extends AbstractTransportGetResourcesAc
         ClusterService clusterService,
         Client client,
         NamedXContentRegistry xContentRegistry,
-        TransformServices transformServices,
-        ProjectResolver projectResolver
+        TransformServices transformServices
     ) {
         super(GetTransformAction.NAME, transportService, actionFilters, Request::new, client, xContentRegistry);
         this.clusterService = clusterService;
@@ -86,7 +83,6 @@ public class TransportGetTransformAction extends AbstractTransportGetResourcesAc
         this.transformParsingContext = new TransformParsingContext(
             transformServices.crossProjectModeDecider().crossProjectEnabled() && TransformConfig.TRANSFORM_CROSS_PROJECT.isEnabled()
         );
-        this.projectResolver = projectResolver;
     }
 
     @Override
@@ -101,7 +97,7 @@ public class TransportGetTransformAction extends AbstractTransportGetResourcesAc
         ActionListener<QueryPage<TransformConfig>> searchTransformConfigsListener = listener.delegateFailureAndWrap((l, r) -> {
             if (request.checkForDanglingTasks()) {
                 getAllTransformIds(request, r, remainingTime, l.delegateFailureAndWrap((ll, transformConfigIds) -> {
-                    var errors = TransformTask.findTransformTasks(request.getId(), projectResolver.getProjectMetadata(clusterState))
+                    var errors = TransformTask.findTransformTasks(request.getId(), clusterState)
                         .stream()
                         .map(PersistentTasksCustomMetadata.PersistentTask::getId)
                         .filter(not(transformConfigIds::contains))

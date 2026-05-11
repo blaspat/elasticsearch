@@ -78,8 +78,8 @@ public class HuggingFaceActionCreator implements HuggingFaceActionVisitor {
             overriddenModel,
             RERANK_HANDLER,
             inputs -> new HuggingFaceRerankRequest(
-                inputs.getQueryAsString(),
-                inputs.getDocsAsStrings(),
+                inputs.getQuery(),
+                inputs.getChunks(),
                 inputs.getReturnDocuments(),
                 inputs.getTopN(),
                 model

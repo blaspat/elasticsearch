@@ -59,7 +59,7 @@ import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.index.Index;
 import org.elasticsearch.index.engine.VersionConflictEngineException;
 import org.elasticsearch.index.mapper.IdFieldMapper;
-import org.elasticsearch.index.reindex.AbstractBulkByPaginatedSearchRequest;
+import org.elasticsearch.index.reindex.AbstractBulkByScrollRequest;
 import org.elasticsearch.index.reindex.BulkByScrollResponse;
 import org.elasticsearch.index.reindex.BulkByScrollTask;
 import org.elasticsearch.index.reindex.PaginatedSearchFailure;
@@ -138,7 +138,7 @@ import static org.mockito.Mockito.when;
 
 public class AsyncBulkByScrollActionTests extends ESTestCase {
     private MyMockClient client;
-    private DummyAbstractBulkByPaginatedSearchRequest testRequest;
+    private DummyAbstractBulkByScrollRequest testRequest;
     private PlainActionFuture<BulkByScrollResponse> listener;
     private String scrollId;
     private ThreadPool threadPool;
@@ -158,7 +158,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
 
         threadPool = new TestThreadPool(getTestName());
         setupClient(threadPool);
-        testRequest = new DummyAbstractBulkByPaginatedSearchRequest(new SearchRequest());
+        testRequest = new DummyAbstractBulkByScrollRequest(new SearchRequest());
         testRequest.setEligibleForRelocationOnShutdown(true); // for relocation tests
         listener = new PlainActionFuture<>();
         scrollId = null;
@@ -329,8 +329,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
             r -> fail(),
             ExceptionsHelper::reThrowIfNotNull,
             new ParentTaskAssigningClient(client, localNode, testTask),
-            testRequest.getSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            testRequest.getSearchRequest()
         );
         paginatedHitSource.setScrollId(scrollId());
         paginatedHitSource.requestNextBatch(TimeValue.timeValueSeconds(0));
@@ -358,8 +357,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
             r -> fail(),
             ExceptionsHelper::reThrowIfNotNull,
             new ParentTaskAssigningClient(client, localNode, testTask),
-            testRequest.getSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            testRequest.getSearchRequest()
         );
         paginatedHitSource.setSearchAfterValues(new Object[] { "search_after" });
         paginatedHitSource.requestNextBatch(TimeValue.timeValueSeconds(0));
@@ -391,8 +389,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
                 r -> fail(),
                 validingOnFail,
                 new ParentTaskAssigningClient(client, localNode, testTask),
-                testRequest.getSearchRequest(),
-                new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                testRequest.getSearchRequest()
             );
             paginatedHitSource.setScrollId(scrollId());
             paginatedHitSource.requestNextBatch(TimeValue.timeValueSeconds(0));
@@ -421,8 +418,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
                 r -> fail(),
                 validingOnFail,
                 new ParentTaskAssigningClient(client, localNode, testTask),
-                testRequest.getSearchRequest(),
-                new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                testRequest.getSearchRequest()
             );
             paginatedHitSource.setSearchAfterValues(new Object[] { "search_after" });
             paginatedHitSource.requestNextBatch(TimeValue.timeValueSeconds(0));
@@ -927,14 +923,14 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
         worker.rethrottle(1f);
         action.start();
 
-        SearchHit[] hitArray = IntStream.range(0, 100).mapToObj(i -> {
-            SearchHit h = new SearchHit(i, "id").sourceRef(new BytesArray("{}"));
-            h.sortValues(new Object[] { 0L, "id" }, new DocValueFormat[] { DocValueFormat.RAW, DocValueFormat.RAW });
-            return h;
-        }).toArray(SearchHit[]::new);
-        SearchHits hits = new SearchHits(hitArray, new TotalHits(0, TotalHits.Relation.EQUAL_TO), 0);
+        SearchHit hit = SearchHit.unpooled(0, "id").sourceRef(new BytesArray("{}"));
+        hit.sortValues(new Object[] { 0L, "id" }, new DocValueFormat[] { DocValueFormat.RAW, DocValueFormat.RAW });
+        SearchHits hits = SearchHits.unpooled(
+            IntStream.range(0, 100).mapToObj(i -> hit).toArray(SearchHit[]::new),
+            new TotalHits(0, TotalHits.Relation.EQUAL_TO),
+            0
+        );
         SearchResponse searchResponse = SearchResponseUtils.response(hits).pointInTimeId(TEST_PIT_ID).shards(5, 4, 0).build();
-        hits.decRef(); // transfer ownership to searchResponse
         try {
             client.lastSearch.get().listener.onResponse(searchResponse);
 
@@ -1492,27 +1488,6 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
         assertEquals("timestamp", ((FieldSortBuilder) preparedSearchRequest.source().sorts().getFirst()).getFieldName());
     }
 
-    public void testPrepareSearchRequestEnablesAccurateTrackTotalHitsForPit() {
-        configurePitOrScroll(true);
-        var preparedSearchRequest = AbstractAsyncBulkByScrollAction.prepareSearchRequest(testRequest, false, false, false, null);
-        assertEquals(Integer.valueOf(Integer.MAX_VALUE), preparedSearchRequest.source().trackTotalHitsUpTo());
-    }
-
-    public void testPrepareSearchRequestDoesNotSetTrackTotalHitsForScroll() {
-        configurePitOrScroll(false);
-        assertNull(testRequest.getSearchRequest().source().trackTotalHitsUpTo());
-        var preparedSearchRequest = AbstractAsyncBulkByScrollAction.prepareSearchRequest(testRequest, false, false, false, null);
-        assertNull(preparedSearchRequest.source().trackTotalHitsUpTo());
-    }
-
-    public void testPrepareSearchRequestPreservesExplicitTrackTotalHits() {
-        configurePitOrScroll(randomBoolean());
-        int userTrackTotalHitsUpTo = randomIntBetween(1, 1000);
-        testRequest.getSearchRequest().source().trackTotalHitsUpTo(userTrackTotalHitsUpTo);
-        var preparedSearchRequest = AbstractAsyncBulkByScrollAction.prepareSearchRequest(testRequest, false, false, false, null);
-        assertEquals(Integer.valueOf(userTrackTotalHitsUpTo), preparedSearchRequest.source().trackTotalHitsUpTo());
-    }
-
     /**
      * When using PIT, verifies that the action builds a {@link ClientPitPaginatedHitSource} as its paginated hit source.
      */
@@ -1569,8 +1544,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
                     this::onScrollResponse,
                     this::finishHim,
                     new ParentTaskAssigningClient(client, localNode, testTask),
-                    searchRequest,
-                    new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                    searchRequest
                 ) {
                     @Override
                     protected void cleanup(Runnable onCompletion) {
@@ -1631,8 +1605,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
                     this::onScrollResponse,
                     this::finishHim,
                     new ParentTaskAssigningClient(client, localNode, testTask),
-                    searchRequest,
-                    new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                    searchRequest
                 ) {
                     @Override
                     protected void cleanup(Runnable onCompletion) {
@@ -2028,7 +2001,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
     }
 
     private class DummyAsyncBulkByScrollAction extends AbstractAsyncBulkByScrollAction<
-        DummyAbstractBulkByPaginatedSearchRequest,
+        DummyAbstractBulkByScrollRequest,
         DummyTransportAsyncBulkByScrollAction> {
 
         DummyAsyncBulkByScrollAction() {
@@ -2052,9 +2025,6 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
                 listener,
                 null,
                 null,
-                null,
-                randomFrom(BulkByScrollSearchContextMetrics.TaskKind.values()),
-                false,
                 maxTaskShutdownGracePeriod
             );
         }
@@ -2081,7 +2051,7 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
     }
 
     private static class DummyTransportAsyncBulkByScrollAction extends TransportAction<
-        DummyAbstractBulkByPaginatedSearchRequest,
+        DummyAbstractBulkByScrollRequest,
         BulkByScrollResponse> {
 
         protected DummyTransportAsyncBulkByScrollAction(String actionName, ActionFilters actionFilters, TaskManager taskManager) {
@@ -2089,34 +2059,24 @@ public class AsyncBulkByScrollActionTests extends ESTestCase {
         }
 
         @Override
-        protected void doExecute(
-            Task task,
-            DummyAbstractBulkByPaginatedSearchRequest request,
-            ActionListener<BulkByScrollResponse> listener
-        ) {
+        protected void doExecute(Task task, DummyAbstractBulkByScrollRequest request, ActionListener<BulkByScrollResponse> listener) {
             // no-op
         }
     }
 
-    private static class DummyAbstractBulkByPaginatedSearchRequest extends AbstractBulkByPaginatedSearchRequest<
-        DummyAbstractBulkByPaginatedSearchRequest> {
+    private static class DummyAbstractBulkByScrollRequest extends AbstractBulkByScrollRequest<DummyAbstractBulkByScrollRequest> {
 
-        DummyAbstractBulkByPaginatedSearchRequest(SearchRequest searchRequest) {
+        DummyAbstractBulkByScrollRequest(SearchRequest searchRequest) {
             super(searchRequest, true);
         }
 
         @Override
-        public DummyAbstractBulkByPaginatedSearchRequest forSlice(
-            TaskId slicingTask,
-            SearchRequest slice,
-            int totalSlices,
-            int activeSlices
-        ) {
+        public DummyAbstractBulkByScrollRequest forSlice(TaskId slicingTask, SearchRequest slice, int totalSlices) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        protected DummyAbstractBulkByPaginatedSearchRequest self() {
+        protected DummyAbstractBulkByScrollRequest self() {
             return this;
         }
     }

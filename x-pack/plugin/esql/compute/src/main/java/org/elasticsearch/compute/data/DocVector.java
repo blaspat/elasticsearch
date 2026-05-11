@@ -413,11 +413,6 @@ public final class DocVector extends AbstractVector implements Vector {
     }
 
     @Override
-    public int valueMaxByteSize() {
-        return 3 * Integer.BYTES;
-    }
-
-    @Override
     public boolean isConstant() {
         return shards.isConstant() && segments.isConstant() && docs.isConstant();
     }

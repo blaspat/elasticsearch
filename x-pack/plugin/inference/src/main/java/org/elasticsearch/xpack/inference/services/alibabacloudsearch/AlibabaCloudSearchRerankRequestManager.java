@@ -65,11 +65,11 @@ public class AlibabaCloudSearchRerankRequestManager extends AlibabaCloudSearchRe
         Supplier<Boolean> hasRequestCompletedFunction,
         ActionListener<InferenceServiceResults> listener
     ) {
-        var rerankInput = inferenceInputs.castTo(QueryAndDocsInputs.class);
+        var rerankInput = QueryAndDocsInputs.of(inferenceInputs);
         AlibabaCloudSearchRerankRequest request = new AlibabaCloudSearchRerankRequest(
             account,
-            rerankInput.getQueryAsString(),
-            rerankInput.getDocsAsStrings(),
+            rerankInput.getQuery(),
+            rerankInput.getChunks(),
             rerankInput.getReturnDocuments(),
             rerankInput.getTopN(),
             model

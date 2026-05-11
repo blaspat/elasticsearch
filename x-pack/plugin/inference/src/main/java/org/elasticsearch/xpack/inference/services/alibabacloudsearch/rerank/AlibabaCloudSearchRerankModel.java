@@ -17,7 +17,6 @@ import org.elasticsearch.xpack.inference.services.alibabacloudsearch.AlibabaClou
 import org.elasticsearch.xpack.inference.services.alibabacloudsearch.action.AlibabaCloudSearchActionVisitor;
 import org.elasticsearch.xpack.inference.services.settings.DefaultSecretSettings;
 
-import java.net.URI;
 import java.util.Map;
 
 public class AlibabaCloudSearchRerankModel extends AlibabaCloudSearchModel {
@@ -36,8 +35,7 @@ public class AlibabaCloudSearchRerankModel extends AlibabaCloudSearchModel {
         Map<String, Object> serviceSettings,
         Map<String, Object> taskSettings,
         @Nullable Map<String, Object> secrets,
-        ConfigurationParseContext context,
-        @Nullable URI url
+        ConfigurationParseContext context
     ) {
         this(
             modelId,
@@ -45,8 +43,7 @@ public class AlibabaCloudSearchRerankModel extends AlibabaCloudSearchModel {
             service,
             AlibabaCloudSearchRerankServiceSettings.fromMap(serviceSettings, context),
             AlibabaCloudSearchRerankTaskSettings.fromMap(taskSettings),
-            DefaultSecretSettings.fromMap(secrets, context),
-            url
+            DefaultSecretSettings.fromMap(secrets, context)
         );
     }
 
@@ -57,18 +54,16 @@ public class AlibabaCloudSearchRerankModel extends AlibabaCloudSearchModel {
         String service,
         AlibabaCloudSearchRerankServiceSettings serviceSettings,
         AlibabaCloudSearchRerankTaskSettings taskSettings,
-        @Nullable DefaultSecretSettings secretSettings,
-        @Nullable URI url
+        @Nullable DefaultSecretSettings secretSettings
     ) {
-        this(new ModelConfigurations(modelId, taskType, service, serviceSettings, taskSettings), new ModelSecrets(secretSettings), url);
+        this(new ModelConfigurations(modelId, taskType, service, serviceSettings, taskSettings), new ModelSecrets(secretSettings));
     }
 
-    public AlibabaCloudSearchRerankModel(ModelConfigurations modelConfigurations, ModelSecrets modelSecrets, @Nullable URI url) {
+    public AlibabaCloudSearchRerankModel(ModelConfigurations modelConfigurations, ModelSecrets modelSecrets) {
         super(
             modelConfigurations,
             modelSecrets,
-            ((AlibabaCloudSearchRerankServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings(),
-            url
+            ((AlibabaCloudSearchRerankServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings()
         );
     }
 

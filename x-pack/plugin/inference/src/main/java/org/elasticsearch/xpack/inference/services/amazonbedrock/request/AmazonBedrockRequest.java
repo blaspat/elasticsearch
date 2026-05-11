@@ -11,14 +11,14 @@ import org.elasticsearch.action.ActionListener;
 import org.elasticsearch.core.Nullable;
 import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.xpack.inference.external.request.HttpRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
 import org.elasticsearch.xpack.inference.services.amazonbedrock.AmazonBedrockModel;
 import org.elasticsearch.xpack.inference.services.amazonbedrock.client.AmazonBedrockBaseClient;
 
 import java.net.URI;
 import java.util.Objects;
 
-public abstract class AmazonBedrockRequest implements OutboundRequest {
+public abstract class AmazonBedrockRequest implements Request {
 
     protected final AmazonBedrockModel amazonBedrockModel;
     protected final String inferenceId;
@@ -58,7 +58,7 @@ public abstract class AmazonBedrockRequest implements OutboundRequest {
      * @return null
      */
     @Override
-    public OutboundRequest truncate() {
+    public Request truncate() {
         return this;
     }
 

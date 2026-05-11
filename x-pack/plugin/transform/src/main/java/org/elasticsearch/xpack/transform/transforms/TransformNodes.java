@@ -10,7 +10,6 @@ package org.elasticsearch.xpack.transform.transforms;
 import org.elasticsearch.action.ActionListener;
 import org.elasticsearch.action.ActionListenerResponseHandler;
 import org.elasticsearch.cluster.ClusterState;
-import org.elasticsearch.cluster.metadata.ProjectMetadata;
 import org.elasticsearch.cluster.node.DiscoveryNode;
 import org.elasticsearch.cluster.node.DiscoveryNodeRole;
 import org.elasticsearch.cluster.node.DiscoveryNodes;
@@ -47,17 +46,17 @@ public final class TransformNodes {
      * Get node assignments for a given list of transforms.
      *
      * @param transformIds The transforms.
-     * @param project The project metadata.
+     * @param clusterState State
      * @return The {@link TransformNodeAssignments} for the given transforms.
      */
-    public static TransformNodeAssignments transformTaskNodes(List<String> transformIds, ProjectMetadata project) {
+    public static TransformNodeAssignments transformTaskNodes(List<String> transformIds, ClusterState clusterState) {
         Set<String> executorNodes = new HashSet<>();
         Set<String> assigned = new HashSet<>();
         Set<String> waitingForAssignment = new HashSet<>();
 
         Set<String> transformIdsSet = new HashSet<>(transformIds);
 
-        Collection<PersistentTasksCustomMetadata.PersistentTask<?>> tasks = TransformTask.findTransformTasks(transformIdsSet, project);
+        Collection<PersistentTasksCustomMetadata.PersistentTask<?>> tasks = TransformTask.findTransformTasks(transformIdsSet, clusterState);
         for (PersistentTasksCustomMetadata.PersistentTask<?> task : tasks) {
             if (task.isAssigned()) {
                 executorNodes.add(task.getExecutorNode());
@@ -80,15 +79,15 @@ public final class TransformNodes {
      * Note: This only returns p-task assignments, stopped transforms are not reported. P-Tasks can be running or waiting for a node.
      *
      * @param transformId The transform or a wildcard pattern, including '_all' to match against transform tasks.
-     * @param project The project metadata.
+     * @param clusterState State
      * @return The {@link TransformNodeAssignments} for the given pattern.
      */
-    public static TransformNodeAssignments findPersistentTasks(String transformId, ProjectMetadata project) {
+    public static TransformNodeAssignments findPersistentTasks(String transformId, ClusterState clusterState) {
         Set<String> executorNodes = new HashSet<>();
         Set<String> assigned = new HashSet<>();
         Set<String> waitingForAssignment = new HashSet<>();
 
-        Collection<PersistentTasksCustomMetadata.PersistentTask<?>> tasks = TransformTask.findTransformTasks(transformId, project);
+        Collection<PersistentTasksCustomMetadata.PersistentTask<?>> tasks = TransformTask.findTransformTasks(transformId, clusterState);
         for (PersistentTasksCustomMetadata.PersistentTask<?> task : tasks) {
             if (task.isAssigned()) {
                 executorNodes.add(task.getExecutorNode());
@@ -105,11 +104,11 @@ public final class TransformNodes {
      * Get the assignment of a specific transform.
      *
      * @param transformId the transform id
-     * @param project The project metadata.
+     * @param clusterState state
      * @return {@link Assignment} of task
      */
-    public static Assignment getAssignment(String transformId, ProjectMetadata project) {
-        PersistentTask<?> task = TransformTask.getTransformTask(transformId, project);
+    public static Assignment getAssignment(String transformId, ClusterState clusterState) {
+        PersistentTask<?> task = TransformTask.getTransformTask(transformId, clusterState);
 
         if (task != null) {
             return task.getAssignment();

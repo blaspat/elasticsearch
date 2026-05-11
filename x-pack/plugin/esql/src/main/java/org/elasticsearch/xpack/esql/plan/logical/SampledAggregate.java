@@ -69,7 +69,7 @@ public class SampledAggregate extends Aggregate {
     }
 
     @Override
-    protected NodeInfo<SampledAggregate> info() {
+    protected NodeInfo<Aggregate> info() {
         return NodeInfo.create(this, SampledAggregate::new, child(), groupings, aggregates, originalAggregates, sampleProbability);
     }
 

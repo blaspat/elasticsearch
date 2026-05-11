@@ -111,7 +111,7 @@ public class TransformNodesTests extends ESTestCase {
         // don't ask for transformIdOther
         TransformNodeAssignments transformNodeAssignments = TransformNodes.transformTaskNodes(
             Arrays.asList(transformIdFoo, transformIdBar, transformIdFailed, transformIdBaz, transformIdStopped),
-            cs.metadata().getDefaultProject()
+            cs
         );
         assertEquals(2, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
@@ -128,10 +128,7 @@ public class TransformNodesTests extends ESTestCase {
         assertEquals(1, transformNodeAssignments.getStopped().size());
         assertTrue(transformNodeAssignments.getStopped().contains(transformIdStopped));
 
-        transformNodeAssignments = TransformNodes.transformTaskNodes(
-            Arrays.asList(transformIdFoo, transformIdFailed),
-            cs.metadata().getDefaultProject()
-        );
+        transformNodeAssignments = TransformNodes.transformTaskNodes(Arrays.asList(transformIdFoo, transformIdFailed), cs);
 
         assertEquals(1, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
@@ -143,7 +140,7 @@ public class TransformNodesTests extends ESTestCase {
         assertEquals(0, transformNodeAssignments.getStopped().size());
 
         // test simple matching
-        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-f*", cs.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-f*", cs);
         assertEquals(1, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
         assertEquals(1, transformNodeAssignments.getWaitingForAssignment().size());
@@ -154,14 +151,14 @@ public class TransformNodesTests extends ESTestCase {
         assertEquals(0, transformNodeAssignments.getStopped().size());
 
         // test matching none
-        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-z*", cs.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-z*", cs);
         assertEquals(0, transformNodeAssignments.getExecutorNodes().size());
         assertEquals(0, transformNodeAssignments.getWaitingForAssignment().size());
         assertEquals(0, transformNodeAssignments.getAssigned().size());
         assertEquals(0, transformNodeAssignments.getStopped().size());
 
         // test matching all
-        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-*", cs.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks("df-id-*", cs);
         assertEquals(3, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-2"));
@@ -178,7 +175,7 @@ public class TransformNodesTests extends ESTestCase {
         assertEquals(0, transformNodeAssignments.getStopped().size());
 
         // test matching all with _all
-        transformNodeAssignments = TransformNodes.findPersistentTasks("_all", cs.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks("_all", cs);
         assertEquals(3, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-2"));
@@ -195,7 +192,7 @@ public class TransformNodesTests extends ESTestCase {
         assertEquals(0, transformNodeAssignments.getStopped().size());
 
         // test matching exact
-        transformNodeAssignments = TransformNodes.findPersistentTasks(transformIdFoo, cs.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks(transformIdFoo, cs);
         assertEquals(1, transformNodeAssignments.getExecutorNodes().size());
         assertTrue(transformNodeAssignments.getExecutorNodes().contains("node-1"));
         assertEquals(0, transformNodeAssignments.getWaitingForAssignment().size());
@@ -209,14 +206,14 @@ public class TransformNodesTests extends ESTestCase {
         ClusterState emptyState = ClusterState.builder(new ClusterName("_name")).build();
         TransformNodeAssignments transformNodeAssignments = TransformNodes.transformTaskNodes(
             Collections.singletonList("df-id"),
-            emptyState.metadata().getDefaultProject()
+            emptyState
         );
 
         assertEquals(0, transformNodeAssignments.getExecutorNodes().size());
         assertEquals(1, transformNodeAssignments.getStopped().size());
         assertTrue(transformNodeAssignments.getStopped().contains("df-id"));
 
-        transformNodeAssignments = TransformNodes.findPersistentTasks("df-*", emptyState.metadata().getDefaultProject());
+        transformNodeAssignments = TransformNodes.findPersistentTasks("df-*", emptyState);
 
         assertEquals(0, transformNodeAssignments.getExecutorNodes().size());
         assertEquals(0, transformNodeAssignments.getWaitingForAssignment().size());
@@ -301,12 +298,9 @@ public class TransformNodesTests extends ESTestCase {
                     )
             )
             .build();
-        assertThat(TransformNodes.getAssignment("transform-1", clusterState.metadata().getDefaultProject()), is(nullValue()));
-        assertThat(TransformNodes.getAssignment("transform-2", clusterState.metadata().getDefaultProject()), is(equalTo(assignment2)));
-        assertThat(
-            TransformNodes.getAssignment("transform-3", clusterState.metadata().getDefaultProject()),
-            is(equalTo(INITIAL_ASSIGNMENT))
-        );
+        assertThat(TransformNodes.getAssignment("transform-1", clusterState), is(nullValue()));
+        assertThat(TransformNodes.getAssignment("transform-2", clusterState), is(equalTo(assignment2)));
+        assertThat(TransformNodes.getAssignment("transform-3", clusterState), is(equalTo(INITIAL_ASSIGNMENT)));
     }
 
     private static ClusterState newClusterState(DiscoveryNodes nodes) {

@@ -8,13 +8,10 @@
 package org.elasticsearch.compute.data;
 
 import org.apache.lucene.util.BytesRef;
-import org.elasticsearch.core.Nullable;
 import org.elasticsearch.core.Releasables;
 import org.elasticsearch.index.mapper.BlockLoader;
 
-public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.AbstractCompositeBlockBuilder<TDigestBlock>
-    implements
-        TDigestBlock.Builder {
+public final class TDigestBlockBuilder implements TDigestBlock.Builder {
 
     private final BytesRefBlock.Builder encodedDigestsBuilder;
     private final DoubleBlock.Builder minimaBuilder;
@@ -25,7 +22,6 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
     private final BytesRef scratch = new BytesRef();
 
     public TDigestBlockBuilder(int size, BlockFactory blockFactory) {
-        super(blockFactory);
         BytesRefBlock.Builder encodedDigestsBuilder = null;
         DoubleBlock.Builder minimaBuilder = null;
         DoubleBlock.Builder maximaBuilder = null;
@@ -52,16 +48,24 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
     }
 
     @Override
-    protected void copySubBlockPositions(AbstractDelegatingCompoundBlock<?> block, int startSubBlockPos, int endSubBlockPos) {
-        ((TDigestArrayBlock) block).copySubBlockPositionsInto(
-            encodedDigestsBuilder,
-            minimaBuilder,
-            maximaBuilder,
-            sumsBuilder,
-            valueCountsBuilder,
-            startSubBlockPos,
-            endSubBlockPos
-        );
+    public TDigestBlockBuilder copyFrom(Block block, int beginInclusive, int endExclusive) {
+        if (block.areAllValuesNull()) {
+            for (int i = beginInclusive; i < endExclusive; i++) {
+                appendNull();
+            }
+        } else {
+            TDigestArrayBlock digestBlock = (TDigestArrayBlock) block;
+            digestBlock.copyInto(
+                encodedDigestsBuilder,
+                minimaBuilder,
+                maximaBuilder,
+                sumsBuilder,
+                valueCountsBuilder,
+                beginInclusive,
+                endExclusive
+            );
+        }
+        return this;
     }
 
     @Override
@@ -71,31 +75,39 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
     }
 
     @Override
-    public TDigestBlockBuilder appendNull() {
-        assert isPositionEntryOpen() == false : "Can't append null to multi-valued entries";
+    public Block.Builder appendNull() {
         encodedDigestsBuilder.appendNull();
         minimaBuilder.appendNull();
         maximaBuilder.appendNull();
         sumsBuilder.appendNull();
         valueCountsBuilder.appendNull();
-        valueAppended();
         return this;
     }
 
     @Override
-    public TDigestBlockBuilder mvOrdering(Block.MvOrdering mvOrdering) {
+    public Block.Builder beginPositionEntry() {
+        throw new UnsupportedOperationException("TDigest Blocks do not support multi-values");
+    }
+
+    @Override
+    public Block.Builder endPositionEntry() {
+        throw new UnsupportedOperationException("TDigest Blocks do not support multi-values");
+    }
+
+    @Override
+    public Block.Builder mvOrdering(Block.MvOrdering mvOrdering) {
         assert mvOrdering == Block.MvOrdering.UNORDERED : "TDigests don't have a natural order, so it doesn't make sense to call this";
         return this;
     }
 
     @Override
     public long estimatedBytes() {
-        return super.estimatedBytes() + encodedDigestsBuilder.estimatedBytes() + minimaBuilder.estimatedBytes() + maximaBuilder
-            .estimatedBytes() + sumsBuilder.estimatedBytes() + valueCountsBuilder.estimatedBytes();
+        return encodedDigestsBuilder.estimatedBytes() + minimaBuilder.estimatedBytes() + maximaBuilder.estimatedBytes() + sumsBuilder
+            .estimatedBytes() + valueCountsBuilder.estimatedBytes();
     }
 
     @Override
-    public TDigestBlock doBuild(int positionCount, @Nullable int[] firstValueIndexes) {
+    public TDigestBlock build() {
         DoubleBlock minima = null;
         DoubleBlock maxima = null;
         DoubleBlock sums = null;
@@ -108,17 +120,8 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
             sums = sumsBuilder.build();
             valueCounts = valueCountsBuilder.build();
             encodedDigests = encodedDigestsBuilder.build();
-            TDigestArrayBlock block = new TDigestArrayBlock(
-                encodedDigests,
-                minima,
-                maxima,
-                sums,
-                valueCounts,
-                positionCount,
-                firstValueIndexes
-            );
             success = true;
-            return block;
+            return new TDigestArrayBlock(encodedDigests, minima, maxima, sums, valueCounts);
         } finally {
             if (success == false) {
                 Releasables.close(minima, maxima, sums, valueCounts, encodedDigests);
@@ -152,7 +155,7 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
     }
 
     @Override
-    protected void extraClose() {
+    public void close() {
         Releasables.close(encodedDigestsBuilder, minimaBuilder, maximaBuilder, sumsBuilder, valueCountsBuilder);
     }
 
@@ -175,7 +178,6 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
             sumsBuilder.appendDouble(val.getSum());
         }
         valueCountsBuilder.appendLong(val.size());
-        valueAppended();
         return this;
     }
 
@@ -192,6 +194,5 @@ public final class TDigestBlockBuilder extends AbstractDelegatingCompoundBlock.A
             maximaBuilder.appendNull();
         }
         encodedDigestsBuilder.appendBytesRef(input.readBytesRef(scratch));
-        valueAppended();
     }
 }

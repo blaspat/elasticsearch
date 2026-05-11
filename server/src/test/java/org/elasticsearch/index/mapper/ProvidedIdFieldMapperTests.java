@@ -23,7 +23,6 @@ import org.elasticsearch.search.lookup.SourceProvider;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
@@ -52,22 +51,21 @@ public class ProvidedIdFieldMapperTests extends MapperServiceTestCase {
 
     public void testEnableFieldData() throws IOException {
         boolean[] enabled = new boolean[1];
-        BooleanSupplier idFieldDataEnabled = () -> enabled[0];
 
         MapperService mapperService = createMapperService(() -> enabled[0], mapping(b -> {}));
         ProvidedIdFieldMapper.IdFieldType ft = (ProvidedIdFieldMapper.IdFieldType) mapperService.fieldType("_id");
 
         IllegalArgumentException exc = expectThrows(
             IllegalArgumentException.class,
-            () -> ft.fielddataBuilder(FieldDataContext.noRuntimeFields(idFieldDataEnabled, "index", "test")).build(null, null)
+            () -> ft.fielddataBuilder(FieldDataContext.noRuntimeFields("index", "test")).build(null, null)
         );
         assertThat(exc.getMessage(), containsString(IndicesService.INDICES_ID_FIELD_DATA_ENABLED_SETTING.getKey()));
-        assertFalse(ft.isAggregatable(idFieldDataEnabled));
+        assertFalse(ft.isAggregatable());
 
         enabled[0] = true;
-        ft.fielddataBuilder(FieldDataContext.noRuntimeFields(idFieldDataEnabled, "index", "test")).build(null, null);
+        ft.fielddataBuilder(FieldDataContext.noRuntimeFields("index", "test")).build(null, null);
         assertWarnings(ProvidedIdFieldMapper.ID_FIELD_DATA_DEPRECATION_MESSAGE);
-        assertTrue(ft.isAggregatable(idFieldDataEnabled));
+        assertTrue(ft.isAggregatable());
     }
 
     public void testFetchIdFieldValue() throws IOException {
@@ -96,7 +94,7 @@ public class ProvidedIdFieldMapperTests extends MapperServiceTestCase {
     public void testSourceDescription() throws IOException {
         String id = randomAlphaOfLength(4);
         assertThat(
-            ProvidedIdFieldMapper.INSTANCE.documentDescription(
+            ProvidedIdFieldMapper.NO_FIELD_DATA.documentDescription(
                 new TestDocumentParserContext(MappingLookup.EMPTY, source(id, b -> {}, randomAlphaOfLength(2)))
             ),
             equalTo("document with id '" + id + "'")
@@ -107,6 +105,6 @@ public class ProvidedIdFieldMapperTests extends MapperServiceTestCase {
         DocumentMapper mapper = createDocumentMapper(mapping(b -> {}));
         String id = randomAlphaOfLength(4);
         ParsedDocument document = mapper.parse(source(id, b -> {}, null));
-        assertThat(ProvidedIdFieldMapper.INSTANCE.documentDescription(document), equalTo("[" + id + "]"));
+        assertThat(ProvidedIdFieldMapper.NO_FIELD_DATA.documentDescription(document), equalTo("[" + id + "]"));
     }
 }

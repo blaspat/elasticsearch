@@ -39,23 +39,18 @@ class ShardChangesObserver implements RoutingChangesObserver {
     private static final Map<UnassignedInfo.Reason, Map<String, Object>> PRIMARY_ATTRIBUTES = buildAttributesByReason(true);
     private static final Map<UnassignedInfo.Reason, Map<String, Object>> REPLICA_ATTRIBUTES = buildAttributesByReason(false);
     // Pre-calculate attributes for the most common move reasons
-    static final Map<String, Map<String, Object>> PRIMARY_RELOCATION_ATTRIBUTES = buildRelocationAttributes(true);
-    static final Map<String, Map<String, Object>> REPLICA_RELOCATION_ATTRIBUTES = buildRelocationAttributes(false);
+    static final Map<String, Map<String, Object>> RELOCATION_ATTRIBUTES = Map.of(
+        REBALANCE_REASON,
+        Map.of("es_relocation_reason", REBALANCE_REASON),
+        MOVE_CANNOT_REMAIN_REASON,
+        Map.of("es_relocation_reason", MOVE_CANNOT_REMAIN_REASON),
+        MOVE_NOT_PREFERRED_REASON,
+        Map.of("es_relocation_reason", MOVE_NOT_PREFERRED_REASON)
+    );
 
     private static Map<UnassignedInfo.Reason, Map<String, Object>> buildAttributesByReason(boolean primary) {
         return Arrays.stream(UnassignedInfo.Reason.values())
             .collect(Collectors.toUnmodifiableMap(r -> r, r -> Map.of("es_shard_primary", primary, "es_shard_reason", r.name())));
-    }
-
-    private static Map<String, Map<String, Object>> buildRelocationAttributes(boolean primary) {
-        return Map.of(
-            REBALANCE_REASON,
-            Map.of("es_relocation_reason", REBALANCE_REASON, "es_shard_primary", primary),
-            MOVE_CANNOT_REMAIN_REASON,
-            Map.of("es_relocation_reason", MOVE_CANNOT_REMAIN_REASON, "es_shard_primary", primary),
-            MOVE_NOT_PREFERRED_REASON,
-            Map.of("es_relocation_reason", MOVE_NOT_PREFERRED_REASON, "es_shard_primary", primary)
-        );
     }
 
     private final LongHistogram unassignedToInitializingDuration;
@@ -134,15 +129,15 @@ class ShardChangesObserver implements RoutingChangesObserver {
             startedShard.currentNodeId(),
             targetRelocatingShard.currentNodeId()
         );
-        relocationStartedCounter.incrementBy(1, relocationAttributes(reason, startedShard.primary()));
+        relocationStartedCounter.incrementBy(1, relocationAttributes(reason));
     }
 
-    private static Map<String, Object> relocationAttributes(String reason, boolean primary) {
-        final var attrs = (primary ? PRIMARY_RELOCATION_ATTRIBUTES : REPLICA_RELOCATION_ATTRIBUTES).get(reason);
+    private static Map<String, Object> relocationAttributes(String reason) {
+        final var attrs = RELOCATION_ATTRIBUTES.get(reason);
         if (attrs != null) {
             return attrs;
         }
-        return Map.of("es_relocation_reason", reason, "es_shard_primary", primary);
+        return Map.of("es_relocation_reason", reason);
     }
 
     @Override

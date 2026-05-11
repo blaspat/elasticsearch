@@ -75,20 +75,18 @@ public class UpdateHelper {
      * noop).
      */
     protected Result prepare(IndexShard indexShard, UpdateRequest request, final GetResult getResult, LongSupplier nowInMillis) {
-        final boolean routingFromSlice = request.isRoutingFromSlice()
-            || (indexShard.indexSettings() != null && indexShard.indexSettings().isSliceEnabled() && request.routing() != null);
         if (getResult.isExists() == false) {
             // If the document didn't exist, execute the update request as an upsert
-            return prepareUpsert(indexShard.shardId(), request, getResult, nowInMillis, routingFromSlice);
+            return prepareUpsert(indexShard.shardId(), request, getResult, nowInMillis);
         } else if (getResult.internalSourceRef() == null) {
             // no source, we can't do anything, throw a failure...
             throw new DocumentSourceMissingException(indexShard.shardId(), request.id());
         } else if (request.script() == null && request.doc() != null) {
             // The request has no script, it is a new doc that should be merged with the old document
-            return prepareUpdateIndexRequest(indexShard, request, getResult, request.detectNoop(), routingFromSlice);
+            return prepareUpdateIndexRequest(indexShard, request, getResult, request.detectNoop());
         } else {
             // The request has a script (or empty script), execute the script and prepare a new index request
-            return prepareUpdateScriptRequest(indexShard, request, getResult, nowInMillis, routingFromSlice);
+            return prepareUpdateScriptRequest(indexShard, request, getResult, nowInMillis);
         }
     }
 
@@ -112,13 +110,7 @@ public class UpdateHelper {
      * Prepare the request for upsert, executing the upsert script if present, and returning a {@code Result} containing a new
      * {@code IndexRequest} to be executed on the primary and replicas.
      */
-    Result prepareUpsert(
-        ShardId shardId,
-        UpdateRequest request,
-        final GetResult getResult,
-        LongSupplier nowInMillis,
-        boolean routingFromSlice
-    ) {
+    Result prepareUpsert(ShardId shardId, UpdateRequest request, final GetResult getResult, LongSupplier nowInMillis) {
         if (request.upsertRequest() == null && request.docAsUpsert() == false) {
             throw new DocumentMissingException(shardId, request.id());
         }
@@ -161,7 +153,6 @@ public class UpdateHelper {
             .id(request.id())
             .setRefreshPolicy(request.getRefreshPolicy())
             .routing(request.routing())
-            .setRoutingFromSlice(routingFromSlice)
             .timeout(request.timeout())
             .waitForActiveShards(request.waitForActiveShards())
             // it has to be a "create!"
@@ -176,17 +167,16 @@ public class UpdateHelper {
     }
 
     /**
-     * Calculate a routing value to be used, either the included index request's routing, retrieved document's routing when defined, or
-     * in case the routing is stored as doc values, then the provided request routing is used as the routing.
+     * Calculate a routing value to be used, either the included index request's routing, or retrieved document's routing when defined.
      */
     @Nullable
-    static String calculateRouting(GetResult getResult, @Nullable IndexRequest updateIndexRequest, @Nullable String requestRouting) {
+    static String calculateRouting(GetResult getResult, @Nullable IndexRequest updateIndexRequest) {
         if (updateIndexRequest != null && updateIndexRequest.routing() != null) {
             return updateIndexRequest.routing();
         } else if (getResult.getFields().containsKey(RoutingFieldMapper.NAME)) {
             return getResult.field(RoutingFieldMapper.NAME).getValue().toString();
         } else {
-            return requestRouting;
+            return null;
         }
     }
 
@@ -194,15 +184,9 @@ public class UpdateHelper {
      * Prepare the request for merging the existing document with a new one, can optionally detect a noop change. Returns a {@code Result}
      * containing a new {@code IndexRequest} to be executed on the primary and replicas.
      */
-    Result prepareUpdateIndexRequest(
-        IndexShard indexShard,
-        UpdateRequest request,
-        GetResult getResult,
-        boolean detectNoop,
-        boolean routingFromSlice
-    ) {
+    Result prepareUpdateIndexRequest(IndexShard indexShard, UpdateRequest request, GetResult getResult, boolean detectNoop) {
         final IndexRequest currentRequest = request.doc();
-        final String routing = calculateRouting(getResult, currentRequest, request.routing());
+        final String routing = calculateRouting(getResult, currentRequest);
         final Tuple<XContentType, Map<String, Object>> sourceAndContent = XContentHelper.convertToMap(getResult.internalSourceRef(), true);
         final XContentType updateSourceContentType = sourceAndContent.v1();
         final Map<String, Object> updatedSourceAsMap = sourceAndContent.v2();
@@ -238,7 +222,6 @@ public class UpdateHelper {
             String index = request.index();
             IndexRequest finalIndexRequest = new IndexRequest(index).id(request.id())
                 .routing(routing)
-                .setRoutingFromSlice(routingFromSlice)
                 .source(updatedSourceAsMap, updateSourceContentType)
                 .setIfSeqNo(getResult.getSeqNo())
                 .setIfPrimaryTerm(getResult.getPrimaryTerm())
@@ -254,15 +237,9 @@ public class UpdateHelper {
      * either a new {@code IndexRequest} or {@code DeleteRequest} (depending on the script's returned "op" value) to be executed on the
      * primary and replicas.
      */
-    Result prepareUpdateScriptRequest(
-        IndexShard indexShard,
-        UpdateRequest request,
-        GetResult getResult,
-        LongSupplier nowInMillis,
-        boolean routingFromSlice
-    ) {
+    Result prepareUpdateScriptRequest(IndexShard indexShard, UpdateRequest request, GetResult getResult, LongSupplier nowInMillis) {
         final IndexRequest currentRequest = request.doc();
-        final String routing = calculateRouting(getResult, currentRequest, request.routing());
+        final String routing = calculateRouting(getResult, currentRequest);
         final Tuple<XContentType, Map<String, Object>> sourceAndContent = XContentHelper.convertToMap(getResult.internalSourceRef(), true);
         final XContentType updateSourceContentType = sourceAndContent.v1();
 
@@ -287,7 +264,6 @@ public class UpdateHelper {
                 String index = request.index();
                 IndexRequest indexRequest = new IndexRequest(index).id(request.id())
                     .routing(routing)
-                    .setRoutingFromSlice(routingFromSlice)
                     .source(updatedSourceAsMap, updateSourceContentType)
                     .setIfSeqNo(getResult.getSeqNo())
                     .setIfPrimaryTerm(getResult.getPrimaryTerm())
@@ -300,7 +276,6 @@ public class UpdateHelper {
                 String index = request.index();
                 DeleteRequest deleteRequest = new DeleteRequest(index).id(request.id())
                     .routing(routing)
-                    .setRoutingFromSlice(routingFromSlice)
                     .setIfSeqNo(getResult.getSeqNo())
                     .setIfPrimaryTerm(getResult.getPrimaryTerm())
                     .waitForActiveShards(request.waitForActiveShards())

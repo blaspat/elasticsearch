@@ -59,7 +59,7 @@ public class TranslogHandler implements Engine.TranslogRecoveryRunner {
             similarityService,
             mapperRegistry,
             () -> null,
-            () -> false,
+            indexSettings.getMode().idFieldMapperWithoutFieldData(),
             null,
             query -> {
                 throw new UnsupportedOperationException("The bitset filter cache is not available in translog operations");

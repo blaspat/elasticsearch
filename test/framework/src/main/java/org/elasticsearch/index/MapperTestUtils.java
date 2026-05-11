@@ -92,7 +92,7 @@ public class MapperTestUtils {
             similarityService,
             mapperRegistry,
             () -> null,
-            () -> false,
+            indexSettings.getMode().idFieldMapperWithoutFieldData(),
             ScriptCompiler.NONE,
             bitsetFilterCache::getBitSetProducer,
             MapperMetrics.NOOP,

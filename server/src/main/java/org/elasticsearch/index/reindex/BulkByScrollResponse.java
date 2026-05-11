@@ -96,12 +96,11 @@ public class BulkByScrollResponse extends ActionResponse implements ToXContentFr
         this.pitId = pitId;
     }
 
-    public BulkByScrollResponse(
-        Iterable<BulkByScrollResponse> toMerge,
-        @Nullable String reasonCancelled,
-        @Nullable BytesReference pitId,
-        float requestsPerSecond
-    ) {
+    public BulkByScrollResponse(Iterable<BulkByScrollResponse> toMerge, @Nullable String reasonCancelled) {
+        this(toMerge, reasonCancelled, null);
+    }
+
+    public BulkByScrollResponse(Iterable<BulkByScrollResponse> toMerge, @Nullable String reasonCancelled, @Nullable BytesReference pitId) {
         long mergedTook = 0;
         List<BulkByScrollTask.StatusOrException> statuses = new ArrayList<>();
         bulkFailures = new ArrayList<>();
@@ -114,7 +113,7 @@ public class BulkByScrollResponse extends ActionResponse implements ToXContentFr
             timedOut |= response.isTimedOut();
         }
         took = timeValueMillis(mergedTook);
-        status = new BulkByScrollTask.Status(statuses, reasonCancelled, requestsPerSecond);
+        status = new BulkByScrollTask.Status(statuses, reasonCancelled);
         resumeInfo = null;
         this.pitId = pitId;
     }

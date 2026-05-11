@@ -44,8 +44,7 @@ public class UpdateByQueryMetadataTests extends AbstractAsyncBulkByScrollActionM
                 null,
                 request(),
                 listener(),
-                randomPositiveTimeValue(),
-                null
+                randomPositiveTimeValue()
             );
         }
 

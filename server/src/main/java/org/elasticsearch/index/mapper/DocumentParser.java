@@ -196,7 +196,6 @@ public final class DocumentParser {
                     context.indexSettings(),
                     lookup,
                     context.mappingLookup()::sourcePaths,
-                    () -> false,
                     fto
                 )
             ).build(new IndexFieldDataCache.None(), new NoneCircuitBreakerService()),
@@ -346,7 +345,7 @@ public final class DocumentParser {
         }
 
         if (context.parent().isNested()) {
-            // Handle a nested object that doesn't contain an array. Arrays are handled in #parseArrayElements.
+            // Handle a nested object that doesn't contain an array. Arrays are handled in #parseNonDynamicArray.
             context = context.createNestedContext((NestedObjectMapper) context.parent());
         }
 
@@ -652,7 +651,7 @@ public final class DocumentParser {
             if (parsesArrayValue(mapper)) {
                 parseObjectOrField(context, mapper);
             } else {
-                parseArrayElements(context, mapper, lastFieldName, lastFieldName);
+                parseNonDynamicArray(context, mapper, lastFieldName, lastFieldName);
             }
         } else {
             parseArrayDynamic(context, lastFieldName);
@@ -717,7 +716,7 @@ public final class DocumentParser {
                 return;
             }
 
-            parseArrayElements(context, null, currentFieldName, currentFieldName);
+            parseNonDynamicArray(context, null, currentFieldName, currentFieldName);
         } else {
             MapperBuilderContext builderContext = context.createDynamicMapperBuilderContext();
             Mapper objectMapperFromTemplate = builderFromTemplate.build(builderContext);
@@ -731,7 +730,7 @@ public final class DocumentParser {
                 parseObjectOrField(context, mapper);
                 context.path().remove();
             } else {
-                parseArrayElements(context, objectMapperFromTemplate, currentFieldName, currentFieldName);
+                parseNonDynamicArray(context, objectMapperFromTemplate, currentFieldName, currentFieldName);
             }
         }
     }
@@ -740,7 +739,7 @@ public final class DocumentParser {
         return mapper instanceof FieldMapper && ((FieldMapper) mapper).parsesArrayValue();
     }
 
-    private static void parseArrayElements(
+    private static void parseNonDynamicArray(
         DocumentParserContext context,
         @Nullable Mapper mapper,
         final String lastFieldName,
@@ -790,7 +789,6 @@ public final class DocumentParser {
         int valueElements = 0;
         while ((token = parser.nextToken()) != XContentParser.Token.END_ARRAY) {
             if (token == XContentParser.Token.START_OBJECT) {
-                context.incrementAndCheckObjectArrayElementLimit();
                 parseObject(context, lastFieldName);
             } else if (token == XContentParser.Token.START_ARRAY) {
                 parseArray(context, lastFieldName);
@@ -846,8 +844,7 @@ public final class DocumentParser {
             context.indexSettings().getIndexVersionCreated(),
             IndexSettings.INDEX_MAPPING_EXCLUDE_SOURCE_VECTORS_SETTING.get(context.indexSettings().getSettings()),
             IndexSettings.DENSE_VECTOR_EXPERIMENTAL_FEATURES_SETTING.get(context.indexSettings().getSettings()),
-            context.getVectorFormatProviders(),
-            context.indexSettings().isIndexDisabledByDefault()
+            context.getVectorFormatProviders()
         );
         builder.dimensions(arraySize);
         context.updateDynamicMappers(fullFieldName, List.of(builder));

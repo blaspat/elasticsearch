@@ -13,8 +13,7 @@ import org.elasticsearch.exponentialhistogram.BucketIterator;
 import org.elasticsearch.exponentialhistogram.ExponentialHistogram;
 import org.elasticsearch.index.mapper.BlockLoader;
 
-public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCompoundBlock.AbstractCompositeBlockBuilder<
-    ExponentialHistogramBlock> implements ExponentialHistogramBlock.Builder {
+public final class ExponentialHistogramBlockBuilder implements ExponentialHistogramBlock.Builder {
 
     private final DoubleBlock.Builder minimaBuilder;
     private final DoubleBlock.Builder maximaBuilder;
@@ -26,7 +25,6 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
     private final BytesRef scratch = new BytesRef();
 
     ExponentialHistogramBlockBuilder(int estimatedSize, BlockFactory blockFactory) {
-        super(blockFactory);
         DoubleBlock.Builder minimaBuilder = null;
         DoubleBlock.Builder maximaBuilder = null;
         DoubleBlock.Builder sumsBuilder = null;
@@ -149,7 +147,6 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
         }
         zeroThresholdsBuilder.appendDouble(encodedHistogram.zeroThreshold());
         encodedHistogramsBuilder.appendBytesRef(encodedHistogram.encodedHistogram());
-        valueAppended();
     }
 
     /**
@@ -172,11 +169,10 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
             maximaBuilder.appendNull();
         }
         encodedHistogramsBuilder.appendBytesRef(input.readBytesRef(scratch));
-        valueAppended();
     }
 
     @Override
-    public ExponentialHistogramBlock doBuild(int positionCount, int[] firstValueIndexes) {
+    public ExponentialHistogramBlock build() {
         DoubleBlock minima = null;
         DoubleBlock maxima = null;
         DoubleBlock sums = null;
@@ -191,18 +187,8 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
             valueCounts = valueCountsBuilder.build();
             zeroThresholds = zeroThresholdsBuilder.build();
             encodedHistograms = encodedHistogramsBuilder.build();
-            ExponentialHistogramArrayBlock block = new ExponentialHistogramArrayBlock(
-                encodedHistograms,
-                minima,
-                maxima,
-                sums,
-                valueCounts,
-                zeroThresholds,
-                positionCount,
-                firstValueIndexes
-            );
             success = true;
-            return block;
+            return new ExponentialHistogramArrayBlock(minima, maxima, sums, valueCounts, zeroThresholds, encodedHistograms);
         } finally {
             if (success == false) {
                 Releasables.close(minima, maxima, sums, valueCounts, zeroThresholds, encodedHistograms);
@@ -211,29 +197,45 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
     }
 
     @Override
-    protected void copySubBlockPositions(AbstractDelegatingCompoundBlock<?> block, int startSubBlockPos, int endSubBlockPos) {
-        ((ExponentialHistogramArrayBlock) block).copySubBlockPositionsInto(
-            minimaBuilder,
-            maximaBuilder,
-            sumsBuilder,
-            valueCountsBuilder,
-            zeroThresholdsBuilder,
-            encodedHistogramsBuilder,
-            startSubBlockPos,
-            endSubBlockPos
-        );
-    }
-
-    @Override
     public ExponentialHistogramBlockBuilder appendNull() {
-        assert isPositionEntryOpen() == false : "Can't append null to multi-valued entries";
         minimaBuilder.appendNull();
         maximaBuilder.appendNull();
         sumsBuilder.appendNull();
         valueCountsBuilder.appendNull();
         zeroThresholdsBuilder.appendNull();
         encodedHistogramsBuilder.appendNull();
-        valueAppended();
+        return this;
+    }
+
+    @Override
+    public ExponentialHistogramBlockBuilder beginPositionEntry() {
+        throw new UnsupportedOperationException("ExponentialHistogramBlock does not support multi-values");
+    }
+
+    @Override
+    public ExponentialHistogramBlockBuilder endPositionEntry() {
+        throw new UnsupportedOperationException("ExponentialHistogramBlock does not support multi-values");
+    }
+
+    @Override
+    public ExponentialHistogramBlockBuilder copyFrom(Block block, int beginInclusive, int endExclusive) {
+        if (block.areAllValuesNull()) {
+            for (int i = beginInclusive; i < endExclusive; i++) {
+                appendNull();
+            }
+        } else {
+            ExponentialHistogramArrayBlock histoBlock = (ExponentialHistogramArrayBlock) block;
+            histoBlock.copyInto(
+                minimaBuilder,
+                maximaBuilder,
+                sumsBuilder,
+                valueCountsBuilder,
+                zeroThresholdsBuilder,
+                encodedHistogramsBuilder,
+                beginInclusive,
+                endExclusive
+            );
+        }
         return this;
     }
 
@@ -252,12 +254,12 @@ public final class ExponentialHistogramBlockBuilder extends AbstractDelegatingCo
 
     @Override
     public long estimatedBytes() {
-        return super.estimatedBytes() + minimaBuilder.estimatedBytes() + maximaBuilder.estimatedBytes() + sumsBuilder.estimatedBytes()
-            + valueCountsBuilder.estimatedBytes() + zeroThresholdsBuilder.estimatedBytes() + encodedHistogramsBuilder.estimatedBytes();
+        return minimaBuilder.estimatedBytes() + maximaBuilder.estimatedBytes() + sumsBuilder.estimatedBytes() + valueCountsBuilder
+            .estimatedBytes() + zeroThresholdsBuilder.estimatedBytes() + encodedHistogramsBuilder.estimatedBytes();
     }
 
     @Override
-    protected void extraClose() {
+    public void close() {
         Releasables.close(minimaBuilder, maximaBuilder, sumsBuilder, valueCountsBuilder, zeroThresholdsBuilder, encodedHistogramsBuilder);
     }
 

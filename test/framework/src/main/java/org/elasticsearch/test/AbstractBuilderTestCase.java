@@ -596,7 +596,7 @@ public abstract class AbstractBuilderTestCase extends ESTestCase {
                 similarityService,
                 mapperRegistry,
                 () -> createShardContext(null),
-                () -> false,
+                idxSettings.getMode().idFieldMapperWithoutFieldData(),
                 ScriptCompiler.NONE,
                 bitsetFilterCache::getBitSetProducer,
                 MapperMetrics.NOOP,

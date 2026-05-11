@@ -24,7 +24,6 @@ import org.elasticsearch.xpack.esql.core.type.DataType;
 import org.elasticsearch.xpack.esql.core.type.EsField;
 import org.elasticsearch.xpack.esql.datasources.ParallelParsingCoordinator;
 import org.elasticsearch.xpack.esql.datasources.spi.FormatReadContext;
-import org.elasticsearch.xpack.esql.datasources.spi.NoConfigFormatReader;
 import org.elasticsearch.xpack.esql.datasources.spi.SegmentableFormatReader;
 import org.elasticsearch.xpack.esql.datasources.spi.SourceMetadata;
 import org.elasticsearch.xpack.esql.datasources.spi.StorageObject;
@@ -133,7 +132,7 @@ public class ParallelParsingBenchmark {
         }
     }
 
-    private static class BenchLineReader implements SegmentableFormatReader, NoConfigFormatReader {
+    private static class BenchLineReader implements SegmentableFormatReader {
 
         @Override
         public long findNextRecordBoundary(InputStream stream) throws IOException {

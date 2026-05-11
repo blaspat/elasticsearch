@@ -157,8 +157,7 @@ public class MapperUtils {
                 changePoint.value(),
                 changePoint.key(),
                 changePoint.targetType(),
-                changePoint.targetPvalue(),
-                changePoint.groupings()
+                changePoint.targetPvalue()
             );
         }
 

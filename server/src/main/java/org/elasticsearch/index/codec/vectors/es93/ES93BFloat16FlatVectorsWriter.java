@@ -45,7 +45,6 @@ import org.apache.lucene.store.IOContext;
 import org.apache.lucene.store.IndexInput;
 import org.apache.lucene.store.IndexOutput;
 import org.apache.lucene.util.ArrayUtil;
-import org.apache.lucene.util.MathUtil;
 import org.apache.lucene.util.RamUsageEstimator;
 import org.apache.lucene.util.hnsw.CloseableRandomVectorScorerSupplier;
 import org.apache.lucene.util.hnsw.RandomVectorScorerSupplier;
@@ -67,7 +66,6 @@ import static org.elasticsearch.index.codec.vectors.es93.ES93BFloat16FlatVectors
 @SuppressForbidden(reason = "Lucene classes")
 public final class ES93BFloat16FlatVectorsWriter extends FlatVectorsWriter {
 
-    private static final int PAGE_SIZE = 0x1000;
     private static final long SHALLOW_RAM_BYTES_USED = RamUsageEstimator.shallowSizeOfInstance(ES93BFloat16FlatVectorsWriter.class);
 
     private final SegmentWriteState segmentWriteState;
@@ -159,15 +157,9 @@ public final class ES93BFloat16FlatVectorsWriter extends FlatVectorsWriter {
         return total;
     }
 
-    private long alignVectorData(IndexOutput out, int dims) throws IOException {
-        int vectorBytes = dims * BFloat16.BYTES;
-        int bestAlignment = (int) MathUtil.gcd(PAGE_SIZE, vectorBytes);
-        return out.alignFilePointer(bestAlignment);
-    }
-
     private void writeField(FieldWriter<?> fieldData, int maxDoc) throws IOException {
         // write vector values
-        long vectorDataOffset = alignVectorData(vectorData, fieldData.dim);
+        long vectorDataOffset = vectorData.alignFilePointer(BFloat16.BYTES);
         switch (fieldData.fieldInfo.getVectorEncoding()) {
             case FLOAT32 -> writeBFloat16Vectors(fieldData);
             case BYTE -> throw new IllegalStateException(
@@ -206,7 +198,7 @@ public final class ES93BFloat16FlatVectorsWriter extends FlatVectorsWriter {
     }
 
     private long writeSortedBFloat16Vectors(FieldWriter<?> fieldData, int[] ordMap) throws IOException {
-        long vectorDataOffset = alignVectorData(vectorData, fieldData.dim);
+        long vectorDataOffset = vectorData.alignFilePointer(BFloat16.BYTES);
         final ByteBuffer buffer = ByteBuffer.allocate(fieldData.dim * BFloat16.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         for (int ordinal : ordMap) {
             float[] vector = (float[]) fieldData.vectors.get(ordinal);
@@ -220,7 +212,7 @@ public final class ES93BFloat16FlatVectorsWriter extends FlatVectorsWriter {
     public void mergeOneField(FieldInfo fieldInfo, MergeState mergeState) throws IOException {
         // Since we know we will not be searching for additional indexing, we can just write the
         // the vectors directly to the new segment.
-        long vectorDataOffset = alignVectorData(vectorData, fieldInfo.getVectorDimension());
+        long vectorDataOffset = vectorData.alignFilePointer(BFloat16.BYTES);
         // No need to use temporary file as we don't have to re-open for reading
         DocsWithFieldSet docsWithField = switch (fieldInfo.getVectorEncoding()) {
             case FLOAT32 -> writeVectorData(vectorData, mergeFloatVectorValues(fieldInfo, mergeState));
@@ -232,7 +224,7 @@ public final class ES93BFloat16FlatVectorsWriter extends FlatVectorsWriter {
 
     @Override
     public CloseableRandomVectorScorerSupplier mergeOneFieldToIndex(FieldInfo fieldInfo, MergeState mergeState) throws IOException {
-        long vectorDataOffset = alignVectorData(vectorData, fieldInfo.getVectorDimension());
+        long vectorDataOffset = vectorData.alignFilePointer(BFloat16.BYTES);
         IndexOutput tempVectorData = segmentWriteState.directory.createTempOutput(vectorData.getName(), "temp", segmentWriteState.context);
         IndexInput vectorDataInput = null;
         DocsWithFieldSet docsWithField = null;

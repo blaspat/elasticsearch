@@ -60,7 +60,6 @@ import org.elasticsearch.xpack.stateless.lucene.SearchDirectory;
 import org.elasticsearch.xpack.stateless.objectstore.ObjectStoreService;
 import org.elasticsearch.xpack.stateless.recovery.RecoveryCommitRegistrationHandler;
 import org.elasticsearch.xpack.stateless.recovery.RegisterCommitResponse;
-import org.elasticsearch.xpack.stateless.recovery.RelocationHandoffMetrics;
 import org.elasticsearch.xpack.stateless.reshard.SplitSourceService;
 import org.elasticsearch.xpack.stateless.reshard.SplitTargetService;
 import org.elasticsearch.xpack.stateless.snapshots.SnapshotsCommitService;
@@ -99,7 +98,6 @@ class StatelessIndexEventListener implements IndexEventListener {
     private final boolean useInternalFilesReplicatedContentForSearchShards;
     private final SnapshotsCommitService snapshotsCommitService;
     private final ClusterService clusterService;
-    private final RelocationHandoffMetrics relocationHandoffMetrics;
 
     StatelessIndexEventListener(
         ThreadPool threadPool,
@@ -116,8 +114,7 @@ class StatelessIndexEventListener implements IndexEventListener {
         ClusterSettings clusterSettings,
         StatelessSharedBlobCacheService cacheService,
         SnapshotsCommitService snapshotsCommitService,
-        ClusterService clusterService,
-        RelocationHandoffMetrics relocationHandoffMetrics
+        ClusterService clusterService
     ) {
         this.threadPool = threadPool;
         this.statelessCommitService = statelessCommitService;
@@ -136,7 +133,6 @@ class StatelessIndexEventListener implements IndexEventListener {
         );
         this.snapshotsCommitService = snapshotsCommitService;
         this.clusterService = clusterService;
-        this.relocationHandoffMetrics = relocationHandoffMetrics;
     }
 
     @Override
@@ -273,7 +269,6 @@ class StatelessIndexEventListener implements IndexEventListener {
         final var recoveryInfoFromSource = statelessCommitService.getRecoveryInfoFromSourceEntry(indexShard.shardId());
         final var sourceBlobsInfo = recoveryInfoFromSource == null ? null : recoveryInfoFromSource.sourceBlobsInfo();
         final var hasRecentIdLookup = recoveryInfoFromSource == null ? false : recoveryInfoFromSource.hasRecentIdLookup();
-        final long readIndexingShardStateStartMillis = threadPool.relativeTimeInMillis();
         SubscribableListener.<ObjectStoreService.IndexingShardState>newForked(l -> {
             if (shardContainer == null) {
                 ActionListener.completeWith(l, () -> ObjectStoreService.IndexingShardState.EMPTY);
@@ -291,11 +286,9 @@ class StatelessIndexEventListener implements IndexEventListener {
                 sourceBlobsInfo,
                 l
             );
-        }).<Void>andThen((l, state) -> {
-            relocationHandoffMetrics.readIndexingShardStateDuration()
-                .record(threadPool.relativeTimeInMillis() - readIndexingShardStateStartMillis);
-            recoverBatchedCompoundCommitOnIndexShard(indexShard, state, hasRecentIdLookup, l);
-        }).addListener(listener);
+        })
+            .<Void>andThen((l, state) -> recoverBatchedCompoundCommitOnIndexShard(indexShard, state, hasRecentIdLookup, l))
+            .addListener(listener);
     }
 
     private void recoverBatchedCompoundCommitOnIndexShard(

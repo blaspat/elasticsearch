@@ -721,9 +721,7 @@ public class WatchTests extends ESTestCase {
         public void stop() {}
 
         @Override
-        public boolean add(Watch watch) {
-            return true;
-        }
+        public void add(Watch watch) {}
 
         @Override
         public void pauseExecution() {}

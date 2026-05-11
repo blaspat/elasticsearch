@@ -117,8 +117,8 @@ public class OpenShiftAiActionCreator implements OpenShiftAiActionVisitor {
             overriddenModel,
             RERANK_HANDLER,
             inputs -> new OpenShiftAiRerankRequest(
-                inputs.getQueryAsString(),
-                inputs.getDocsAsStrings(),
+                inputs.getQuery(),
+                inputs.getChunks(),
                 inputs.getReturnDocuments(),
                 inputs.getTopN(),
                 overriddenModel

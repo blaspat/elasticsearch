@@ -113,8 +113,8 @@ record ModelStrategyFactory(ServiceComponents serviceComponents) {
                 model,
                 RERANK_HANDLER,
                 (rerankInput) -> new ElasticInferenceServiceRerankRequest(
-                    rerankInput.getQueryAsString(),
-                    rerankInput.getDocsAsStrings(),
+                    rerankInput.getQuery(),
+                    rerankInput.getChunks(),
                     rerankInput.getTopN(),
                     model,
                     traceContext,

@@ -328,8 +328,7 @@ public class SemanticTextFieldMapper extends SemanticFieldMapper {
                         indexVersionCreated,
                         false,
                         experimentalFeaturesEnabled,
-                        vectorsFormatProviders,
-                        false
+                        vectorsFormatProviders
                     );
                     ExtendedDenseVectorIndexOptions extendedIndexOptions = indexOptions.get() != null
                         ? getExtendedDenseVectorIndexOptions(indexOptions.get())

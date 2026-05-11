@@ -48,8 +48,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             true,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
     }
 
@@ -318,8 +317,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             true,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
 
         TestDocumentParserContext context = new TestDocumentParserContext(xContentParser);
@@ -349,8 +347,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             true,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
 
         TestDocumentParserContext context = new TestDocumentParserContext(xContentParser);
@@ -375,8 +372,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             true,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
 
         TestDocumentParserContext context = new TestDocumentParserContext(xContentParser);
@@ -401,8 +397,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             false,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
 
         TestDocumentParserContext context = new TestDocumentParserContext(xContentParser);
@@ -433,8 +428,7 @@ public class FlattenedFieldParserTests extends ESTestCase {
             Map.of(),
             true,
             FlattenedFieldMapper.PreserveLeafArrays.LOSSY,
-            IndexVersion.current(),
-            false
+            IndexVersion.current()
         );
 
         TestDocumentParserContext configuredContext = new TestDocumentParserContext(createXContentParser(input));

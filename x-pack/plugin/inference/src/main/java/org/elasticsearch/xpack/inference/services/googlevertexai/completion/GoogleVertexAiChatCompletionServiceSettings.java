@@ -21,6 +21,7 @@ import org.elasticsearch.xpack.inference.services.ConfigurationParseContext;
 import org.elasticsearch.xpack.inference.services.ServiceUtils;
 import org.elasticsearch.xpack.inference.services.googlevertexai.GoogleModelGardenProvider;
 import org.elasticsearch.xpack.inference.services.googlevertexai.GoogleVertexAiRateLimitServiceSettings;
+import org.elasticsearch.xpack.inference.services.googlevertexai.GoogleVertexAiService;
 import org.elasticsearch.xpack.inference.services.googlevertexai.request.GoogleVertexAiUtils;
 import org.elasticsearch.xpack.inference.services.settings.FilteredXContentObject;
 import org.elasticsearch.xpack.inference.services.settings.RateLimitSettings;
@@ -146,7 +147,13 @@ public class GoogleVertexAiChatCompletionServiceSettings extends FilteredXConten
         );
 
         // Extract rate limit settings
-        var rateLimitSettings = RateLimitSettings.of(map, DEFAULT_RATE_LIMIT_SETTINGS, validationException, context);
+        var rateLimitSettings = RateLimitSettings.of(
+            map,
+            DEFAULT_RATE_LIMIT_SETTINGS,
+            validationException,
+            GoogleVertexAiService.NAME,
+            context
+        );
 
         validateServiceSettings(provider, uri, streamingUri, projectId, location, modelId, validationException);
 
@@ -170,6 +177,7 @@ public class GoogleVertexAiChatCompletionServiceSettings extends FilteredXConten
             serviceSettings,
             this.rateLimitSettings,
             validationException,
+            GoogleVertexAiService.NAME,
             ConfigurationParseContext.REQUEST
         );
         validationException.throwIfValidationErrorsExist();

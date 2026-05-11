@@ -32,13 +32,13 @@ public class RetainedSearchContextsRegistryTests extends ESTestCase {
 
         RetainedSearchContextsRegistry.Lease lease;
         try (RetainedSearchContextsRegistry.Registration registration = registry.register("session-1", contexts)) {
-            assertTrue(registry.isRegistered("session-1"));
+            assertTrue(registry.isRegistrationOpen("session-1"));
             assertThat(registration.searchContexts().size(), equalTo(1));
 
             lease = registry.acquire("session-1");
         }
 
-        assertFalse(registry.isRegistered("session-1"));
+        assertFalse(registry.isRegistrationOpen("session-1"));
         assertThat(registry.retainedSessions(), equalTo(1));
         assertFalse(searchContext.isClosed());
         expectThrows(IllegalStateException.class, () -> registry.acquire("session-1"));
@@ -105,18 +105,41 @@ public class RetainedSearchContextsRegistryTests extends ESTestCase {
         AcquiredSearchContexts contexts = createContexts(searchContext);
 
         registry.register("session-1", contexts);
-        assertTrue(registry.isRegistered("session-1"));
+        assertTrue(registry.isRegistrationOpen("session-1"));
 
         registry.closeRegistration("session-1");
 
-        assertFalse(registry.isRegistered("session-1"));
+        assertFalse(registry.isRegistrationOpen("session-1"));
         assertThat(registry.retainedSessions(), equalTo(0));
         assertTrue(searchContext.isClosed());
     }
 
-    private static AcquiredSearchContexts createContexts(SearchContext... searchContexts) {
-        AcquiredSearchContexts contexts = new AcquiredSearchContexts(searchContexts.length);
-        contexts.newSubRangeView(List.of(searchContexts));
+    public void testMultipleLeasesThenRegistrationClose() {
+        SearchContext searchContext = createSearchContext();
+        AcquiredSearchContexts contexts = createContexts(searchContext);
+
+        RetainedSearchContextsRegistry.Lease lease1;
+        RetainedSearchContextsRegistry.Lease lease2;
+        try (RetainedSearchContextsRegistry.Registration ignored = registry.register("session-1", contexts)) {
+            lease1 = registry.acquire("session-1");
+            lease2 = registry.acquire("session-1");
+        }
+
+        assertThat(registry.retainedSessions(), equalTo(1));
+        assertFalse(searchContext.isClosed());
+
+        lease1.close();
+        assertThat(registry.retainedSessions(), equalTo(1));
+        assertFalse(searchContext.isClosed());
+
+        lease2.close();
+        assertThat(registry.retainedSessions(), equalTo(0));
+        assertTrue(searchContext.isClosed());
+    }
+
+    private static AcquiredSearchContexts createContexts(SearchContext searchContext) {
+        AcquiredSearchContexts contexts = new AcquiredSearchContexts(1);
+        contexts.newSubRangeView(List.of(searchContext));
         return contexts;
     }
 

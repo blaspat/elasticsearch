@@ -18,12 +18,6 @@ import java.nio.file.Path;
  * - Has simpler parsing rules suitable for blob storage keys
  * - Provides convenient methods for path manipulation
  *
- * The userInfo component is preserved verbatim and exposed via {@link #userInfo()}.
- * Its meaning is provider-defined: for Azure WASB(S) URIs in the canonical
- * Hadoop/Spark form ({@code wasbs://<container>@<account>.blob.core.windows.net/<blob>}),
- * the userInfo is the container name. The boundary between userInfo and host is the
- * last {@code '@'} in the authority, per RFC 3986.
- *
  * Note: glob pattern detection ({@link #isPattern()}) only inspects the path component.
  * Glob characters in the scheme or authority (e.g. {@code s3://bucket-*&#47;data/}) are
  * not detected as patterns and will be treated as literal text.
@@ -38,15 +32,13 @@ public final class StoragePath {
 
     private final String location;
     private final String scheme;      // "s3", "https", "file", etc.
-    private final String userInfo;    // null if absent; provider-defined (e.g. WASB container)
     private final String host;        // bucket name, hostname
     private final int port;           // -1 if not specified
     private final String path;        // path within the storage
 
-    private StoragePath(String location, String scheme, String userInfo, String host, int port, String path) {
+    private StoragePath(String location, String scheme, String host, int port, String path) {
         this.location = location;
         this.scheme = scheme;
-        this.userInfo = userInfo;
         this.host = host;
         this.port = port;
         this.path = path;
@@ -109,16 +101,9 @@ public final class StoragePath {
         String host;
         int port = -1;
 
-        // Extract userInfo if present. Per RFC 3986, the userInfo extends to the last '@'
-        // in the authority, so values containing ':' or '@' (e.g. "user:pa@ss") are preserved.
-        // The userInfo is provider-defined: for Azure WASB(S), it carries the container name
-        // (canonical Hadoop form: wasbs://<container>@<account>.blob.core.windows.net/<blob>).
-        String userInfo = null;
-        int atIndex = authority.lastIndexOf('@');
+        // Skip userInfo if present (not commonly used in storage URLs)
+        int atIndex = authority.indexOf('@');
         if (atIndex >= 0) {
-            if (atIndex > 0) {
-                userInfo = authority.substring(0, atIndex);
-            }
             authority = authority.substring(atIndex + 1);
         }
 
@@ -155,21 +140,11 @@ public final class StoragePath {
             }
         }
 
-        return new StoragePath(location, scheme, userInfo, host, port, path);
+        return new StoragePath(location, scheme, host, port, path);
     }
 
     public String scheme() {
         return scheme;
-    }
-
-    /**
-     * Returns the userInfo component of the URI authority, or {@code null} when absent.
-     * Empty userInfo (e.g. {@code "scheme://@host/x"}) is normalized to {@code null}.
-     * The value is preserved verbatim (no URL decoding) and is provider-defined: Azure
-     * WASB(S) URIs in canonical Hadoop form carry the container name here.
-     */
-    public String userInfo() {
-        return userInfo;
     }
 
     public String host() {
@@ -288,15 +263,11 @@ public final class StoragePath {
     }
 
     private String authorityPrefix() {
-        StringBuilder prefix = new StringBuilder().append(scheme).append(SCHEME_SEPARATOR);
-        if (userInfo != null) {
-            prefix.append(userInfo).append('@');
-        }
-        prefix.append(host);
+        String prefix = scheme + SCHEME_SEPARATOR + host;
         if (port > 0) {
-            prefix.append(PORT_SEPARATOR).append(port);
+            prefix += PORT_SEPARATOR + port;
         }
-        return prefix.toString();
+        return prefix;
     }
 
     private int firstGlobMetacharacter() {

@@ -10,15 +10,11 @@
 package org.elasticsearch.search.crossproject;
 
 import org.elasticsearch.cluster.metadata.ProjectMetadata;
-import org.elasticsearch.threadpool.ThreadPool;
-
-import java.io.Closeable;
-import java.io.IOException;
 
 /**
  * Filter for the target projects based on the provided project routing string.
  */
-public interface ProjectRoutingResolver extends Closeable {
+public interface ProjectRoutingResolver {
 
     /**
      * The reserved term for representing the origin project in project routing.
@@ -44,9 +40,6 @@ public interface ProjectRoutingResolver extends Closeable {
      */
     TargetProjects resolve(String projectRouting, ProjectMetadata projectMetadata, TargetProjects targetProjects);
 
-    @Override
-    default void close() throws IOException {}
-
     /** No-op router - just returns the provided target projects. */
     ProjectRoutingResolver NOOP = new ProjectRoutingResolver() {
         @Override
@@ -57,13 +50,4 @@ public interface ProjectRoutingResolver extends Closeable {
             return targetProjects;
         }
     };
-
-    /**
-     * SPI interface for providing a {@link ProjectRoutingResolver} instance.
-     */
-    interface Provider {
-        Provider NOOP_PROVIDER = pool -> NOOP;
-
-        ProjectRoutingResolver create(ThreadPool threadPool);
-    }
 }

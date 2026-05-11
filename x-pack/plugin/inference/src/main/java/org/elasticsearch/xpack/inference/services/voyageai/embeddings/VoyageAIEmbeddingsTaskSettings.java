@@ -38,7 +38,7 @@ public class VoyageAIEmbeddingsTaskSettings implements TaskSettings {
 
     public static final String NAME = "voyageai_embeddings_task_settings";
     public static final VoyageAIEmbeddingsTaskSettings EMPTY_SETTINGS = new VoyageAIEmbeddingsTaskSettings(null, null);
-    static final String INPUT_TYPE_FIELD = "input_type";
+    static final String INPUT_TYPE = "input_type";
     private static final TransportVersion VOYAGE_AI_INTEGRATION_ADDED = TransportVersion.fromName("voyage_ai_integration_added");
 
     public static VoyageAIEmbeddingsTaskSettings fromMap(Map<String, Object> map) {
@@ -46,17 +46,17 @@ public class VoyageAIEmbeddingsTaskSettings implements TaskSettings {
             return EMPTY_SETTINGS;
         }
 
-        var validationException = new ValidationException();
+        ValidationException validationException = new ValidationException();
 
-        var inputType = extractOptionalEnum(
+        InputType inputType = extractOptionalEnum(
             map,
-            INPUT_TYPE_FIELD,
+            INPUT_TYPE,
             ModelConfigurations.TASK_SETTINGS,
             InputType::fromString,
             VALID_INPUT_TYPE_VALUES,
             validationException
         );
-        var truncation = extractOptionalBoolean(map, TRUNCATION, validationException);
+        Boolean truncation = extractOptionalBoolean(map, TRUNCATION, validationException);
 
         validationException.throwIfValidationErrorsExist();
 
@@ -77,13 +77,30 @@ public class VoyageAIEmbeddingsTaskSettings implements TaskSettings {
         VoyageAIEmbeddingsTaskSettings originalSettings,
         VoyageAIEmbeddingsTaskSettings requestTaskSettings
     ) {
-        if (requestTaskSettings.isEmpty() || originalSettings.equals(requestTaskSettings)) {
-            return originalSettings;
-        }
-        var inputTypeToUse = requestTaskSettings.inputType() == null ? originalSettings.inputType() : requestTaskSettings.inputType();
-        var truncationToUse = requestTaskSettings.truncation() == null ? originalSettings.truncation() : requestTaskSettings.truncation();
+        var inputTypeToUse = getValidInputType(originalSettings, requestTaskSettings);
+        var truncationToUse = getValidTruncation(originalSettings, requestTaskSettings);
 
         return new VoyageAIEmbeddingsTaskSettings(inputTypeToUse, truncationToUse);
+    }
+
+    private static InputType getValidInputType(
+        VoyageAIEmbeddingsTaskSettings originalSettings,
+        VoyageAIEmbeddingsTaskSettings requestTaskSettings
+    ) {
+        InputType inputTypeToUse = originalSettings.inputType;
+
+        if (requestTaskSettings.inputType != null) {
+            inputTypeToUse = requestTaskSettings.inputType;
+        }
+
+        return inputTypeToUse;
+    }
+
+    private static Boolean getValidTruncation(
+        VoyageAIEmbeddingsTaskSettings originalSettings,
+        VoyageAIEmbeddingsTaskSettings requestTaskSettings
+    ) {
+        return requestTaskSettings.getTruncation() == null ? originalSettings.truncation : requestTaskSettings.getTruncation();
     }
 
     private final InputType inputType;
@@ -116,20 +133,22 @@ public class VoyageAIEmbeddingsTaskSettings implements TaskSettings {
     public XContentBuilder toXContent(XContentBuilder builder, Params params) throws IOException {
         builder.startObject();
         if (inputType != null) {
-            builder.field(INPUT_TYPE_FIELD, inputType);
+            builder.field(INPUT_TYPE, inputType);
         }
+
         if (truncation != null) {
             builder.field(TRUNCATION, truncation);
         }
+
         builder.endObject();
         return builder;
     }
 
-    public InputType inputType() {
+    public InputType getInputType() {
         return inputType;
     }
 
-    public Boolean truncation() {
+    public Boolean getTruncation() {
         return truncation;
     }
 
@@ -170,7 +189,7 @@ public class VoyageAIEmbeddingsTaskSettings implements TaskSettings {
 
     @Override
     public TaskSettings updatedTaskSettings(Map<String, Object> newSettings) {
-        var updatedSettings = VoyageAIEmbeddingsTaskSettings.fromMap(newSettings);
+        VoyageAIEmbeddingsTaskSettings updatedSettings = VoyageAIEmbeddingsTaskSettings.fromMap(newSettings);
         return of(this, updatedSettings);
     }
 }

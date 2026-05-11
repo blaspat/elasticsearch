@@ -312,12 +312,14 @@ public final class S3FixtureUtils {
                 restOfQuery = " " + trimmed.substring(pipeIndex);
             }
 
-            StringBuilder entries = new StringBuilder();
-            entries.append("\"endpoint\": \"").append(getAddress()).append("\", ");
-            entries.append("\"access_key\": \"").append(ACCESS_KEY).append("\", ");
-            entries.append("\"secret_key\": \"").append(SECRET_KEY).append("\"");
+            StringBuilder params = new StringBuilder();
+            params.append(" WITH { ");
+            params.append("\"endpoint\": \"").append(getAddress()).append("\", ");
+            params.append("\"access_key\": \"").append(ACCESS_KEY).append("\", ");
+            params.append("\"secret_key\": \"").append(SECRET_KEY).append("\"");
+            params.append(" }");
 
-            return FixtureUtils.injectWithEntries(externalPart, entries.toString()) + restOfQuery;
+            return externalPart + params + restOfQuery;
         }
 
         /**

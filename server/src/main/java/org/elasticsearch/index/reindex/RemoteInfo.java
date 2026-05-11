@@ -133,9 +133,7 @@ public class RemoteInfo implements Writeable, ToXContentObject, Closeable {
 
     @Override
     public void close() throws IOException {
-        if (password != null) {
-            password.close();
-        }
+        this.password.close();
     }
 
     public String getScheme() {

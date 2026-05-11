@@ -304,7 +304,7 @@ public class IndexMetadataVerifier {
                     similarityService,
                     mapperRegistry,
                     () -> null,
-                    () -> false,
+                    indexSettings.getMode().idFieldMapperWithoutFieldData(),
                     scriptService,
                     query -> {
                         throw new UnsupportedOperationException("IndexMetadataVerifier");

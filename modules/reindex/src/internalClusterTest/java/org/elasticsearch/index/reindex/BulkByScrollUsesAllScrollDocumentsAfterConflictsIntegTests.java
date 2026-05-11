@@ -154,14 +154,14 @@ public class BulkByScrollUsesAllScrollDocumentsAfterConflictsIntegTests extends 
     }
 
     <
-        R extends AbstractBulkByPaginatedSearchRequest<R>,
-        Self extends AbstractBulkByPaginatedSearchRequestBuilder<R, Self>>
+        R extends AbstractBulkByScrollRequest<R>,
+        Self extends AbstractBulkByScrollRequestBuilder<R, Self>>
         void
         executeConcurrentUpdatesOnSubsetOfDocs(
             String sourceIndex,
             String targetIndex,
             boolean scriptEnabled,
-            AbstractBulkByPaginatedSearchRequestBuilder<R, Self> requestBuilder,
+            AbstractBulkByScrollRequestBuilder<R, Self> requestBuilder,
             boolean useOptimisticConcurrency,
             BiConsumer<BulkByScrollResponse, Integer> resultConsumer
         ) throws Exception {
@@ -243,7 +243,7 @@ public class BulkByScrollUsesAllScrollDocumentsAfterConflictsIntegTests extends 
 
             if (scriptEnabled) {
                 final Script script = new Script(ScriptType.INLINE, SCRIPT_LANG, NOOP_GENERATOR, Collections.emptyMap());
-                ((AbstractBulkIndexByPaginatedSearchRequestBuilder) requestBuilder).script(script);
+                ((AbstractBulkIndexByScrollRequestBuilder) requestBuilder).script(script);
             }
 
             final SearchRequestBuilder source = requestBuilder.source();

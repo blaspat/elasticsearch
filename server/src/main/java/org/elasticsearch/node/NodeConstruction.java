@@ -63,7 +63,6 @@ import org.elasticsearch.cluster.routing.BatchedRerouteService;
 import org.elasticsearch.cluster.routing.RerouteService;
 import org.elasticsearch.cluster.routing.allocation.AllocationService;
 import org.elasticsearch.cluster.routing.allocation.DiskThresholdMonitor;
-import org.elasticsearch.cluster.routing.allocation.IndexBalanceMetricsTaskExecutor;
 import org.elasticsearch.cluster.routing.allocation.WriteLoadConstraintMonitor;
 import org.elasticsearch.cluster.routing.allocation.WriteLoadConstraintSettings;
 import org.elasticsearch.cluster.routing.allocation.WriteLoadForecaster;
@@ -635,8 +634,7 @@ class NodeConstruction {
                 searchModule.getNamedXContents().stream(),
                 pluginsService.flatMap(Plugin::getNamedXContent),
                 ClusterModule.getNamedXWriteables().stream(),
-                HealthNodeTaskExecutor.getNamedXContentParsers().stream(),
-                IndexBalanceMetricsTaskExecutor.getNamedXContentParsers().stream()
+                HealthNodeTaskExecutor.getNamedXContentParsers().stream()
             ).flatMap(Function.identity()).toList()
         );
         modules.add(b -> {
@@ -1005,9 +1003,9 @@ class NodeConstruction {
             .orElseGet(() -> new ClusterSettingsLinkedProjectConfigService(settings, clusterService.getClusterSettings(), projectResolver));
 
         final var projectRoutingResolver = pluginsService.loadSingletonServiceProvider(
-            ProjectRoutingResolver.Provider.class,
-            () -> ProjectRoutingResolver.Provider.NOOP_PROVIDER
-        ).create(threadPool);
+            ProjectRoutingResolver.class,
+            () -> ProjectRoutingResolver.NOOP
+        );
         AtomicReference<TransportService> transportServiceRef = new AtomicReference<>();
         var remoteTransportClient = new RemoteTransportClient() {
             @Override
@@ -1328,8 +1326,7 @@ class NodeConstruction {
                 threadPool,
                 clusterModule.getIndexNameExpressionResolver(),
                 persistentTasksService,
-                taskLifecycleManager,
-                telemetryProvider.getMeterRegistry()
+                taskLifecycleManager
             )
         );
 
@@ -1855,8 +1852,7 @@ class NodeConstruction {
         ThreadPool threadPool,
         IndexNameExpressionResolver indexNameExpressionResolver,
         PersistentTasksService persistentTasksService,
-        PersistentTaskLifecycleManager persistentTaskLifecycleManager,
-        MeterRegistry meterRegistry
+        PersistentTaskLifecycleManager persistentTaskLifecycleManager
     ) {
         HealthNodeTaskExecutor healthNodeTaskExecutor = new HealthNodeTaskExecutor(clusterService);
         persistentTaskLifecycleManager.registerClusterTask(
@@ -1864,16 +1860,7 @@ class NodeConstruction {
             HealthNodeTaskExecutor.ENABLED_SETTING,
             () -> HealthNodeTaskParams.INSTANCE
         );
-        IndexBalanceMetricsTaskExecutor indexBalanceMetricsTaskExecutor = new IndexBalanceMetricsTaskExecutor(
-            clusterService,
-            meterRegistry
-        );
-        persistentTaskLifecycleManager.registerClusterTask(
-            IndexBalanceMetricsTaskExecutor.TASK_NAME,
-            IndexBalanceMetricsTaskExecutor.INDEX_BALANCE_METRICS_ENABLED_SETTING,
-            () -> IndexBalanceMetricsTaskExecutor.TaskParams.INSTANCE
-        );
-        Stream<PersistentTasksExecutor<?>> builtinTaskExecutors = Stream.of(healthNodeTaskExecutor, indexBalanceMetricsTaskExecutor);
+        Stream<PersistentTasksExecutor<?>> builtinTaskExecutors = Stream.of(healthNodeTaskExecutor);
 
         Stream<PersistentTasksExecutor<?>> pluginTaskExecutors = pluginsService.filterPlugins(PersistentTaskPlugin.class)
             .map(p -> p.getPersistentTasksExecutor(clusterService, threadPool, client, settingsModule, indexNameExpressionResolver))

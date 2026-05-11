@@ -70,8 +70,7 @@ public class AlibabaCloudSearchSparseModel extends AlibabaCloudSearchModel {
         super(
             modelConfigurations,
             modelSecrets,
-            ((AlibabaCloudSearchSparseServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings(),
-            null
+            ((AlibabaCloudSearchSparseServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings()
         );
     }
 

@@ -16,16 +16,16 @@ import org.elasticsearch.inference.InputType;
 import org.elasticsearch.inference.TaskType;
 import org.elasticsearch.xcontent.XContentType;
 import org.elasticsearch.xpack.inference.common.Truncator;
+import org.elasticsearch.xpack.inference.external.request.DenseEmbeddingRequest;
 import org.elasticsearch.xpack.inference.external.request.HttpRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundDenseEmbeddingRequest;
-import org.elasticsearch.xpack.inference.external.request.OutboundRequest;
+import org.elasticsearch.xpack.inference.external.request.Request;
 import org.elasticsearch.xpack.inference.services.googlevertexai.embeddings.GoogleVertexAiEmbeddingsModel;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
-public class GoogleVertexAiEmbeddingsRequest implements OutboundDenseEmbeddingRequest {
+public class GoogleVertexAiEmbeddingsRequest implements DenseEmbeddingRequest {
 
     private final Truncator truncator;
 
@@ -97,7 +97,7 @@ public class GoogleVertexAiEmbeddingsRequest implements OutboundDenseEmbeddingRe
     }
 
     @Override
-    public OutboundRequest truncate() {
+    public Request truncate() {
         var truncatedInput = truncator.truncate(truncationResult.input());
 
         return new GoogleVertexAiEmbeddingsRequest(truncator, truncatedInput, inputType, model);

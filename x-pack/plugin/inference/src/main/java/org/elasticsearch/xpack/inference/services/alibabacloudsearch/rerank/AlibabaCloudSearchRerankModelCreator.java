@@ -33,20 +33,11 @@ public class AlibabaCloudSearchRerankModelCreator implements ModelCreator<Alibab
         @Nullable Map<String, Object> secretSettings,
         ConfigurationParseContext context
     ) {
-        return new AlibabaCloudSearchRerankModel(
-            inferenceId,
-            taskType,
-            service,
-            serviceSettings,
-            taskSettings,
-            secretSettings,
-            context,
-            null
-        );
+        return new AlibabaCloudSearchRerankModel(inferenceId, taskType, service, serviceSettings, taskSettings, secretSettings, context);
     }
 
     @Override
     public AlibabaCloudSearchRerankModel createFromModelConfigurationsAndSecrets(ModelConfigurations config, ModelSecrets secrets) {
-        return new AlibabaCloudSearchRerankModel(config, secrets, null);
+        return new AlibabaCloudSearchRerankModel(config, secrets);
     }
 }

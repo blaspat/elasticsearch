@@ -63,8 +63,7 @@ public class AlibabaCloudSearchCompletionModel extends AlibabaCloudSearchModel {
         super(
             modelConfigurations,
             modelSecrets,
-            ((AlibabaCloudSearchCompletionServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings(),
-            null
+            ((AlibabaCloudSearchCompletionServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings()
         );
     }
 

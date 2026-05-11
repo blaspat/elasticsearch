@@ -17,6 +17,7 @@ import org.elasticsearch.inference.ServiceSettings;
 import org.elasticsearch.xcontent.XContentBuilder;
 import org.elasticsearch.xpack.inference.services.ConfigurationParseContext;
 import org.elasticsearch.xpack.inference.services.huggingface.HuggingFaceRateLimitServiceSettings;
+import org.elasticsearch.xpack.inference.services.huggingface.HuggingFaceService;
 import org.elasticsearch.xpack.inference.services.settings.FilteredXContentObject;
 import org.elasticsearch.xpack.inference.services.settings.RateLimitSettings;
 
@@ -65,7 +66,13 @@ public class HuggingFaceChatCompletionServiceSettings extends FilteredXContentOb
 
         var uri = extractUri(map, URL, validationException);
 
-        var rateLimitSettings = RateLimitSettings.of(map, DEFAULT_RATE_LIMIT_SETTINGS, validationException, context);
+        var rateLimitSettings = RateLimitSettings.of(
+            map,
+            DEFAULT_RATE_LIMIT_SETTINGS,
+            validationException,
+            HuggingFaceService.NAME,
+            context
+        );
 
         validationException.throwIfValidationErrorsExist();
         return new HuggingFaceChatCompletionServiceSettings(modelId, uri, rateLimitSettings);
@@ -79,6 +86,7 @@ public class HuggingFaceChatCompletionServiceSettings extends FilteredXContentOb
             serviceSettings,
             this.rateLimitSettings,
             validationException,
+            HuggingFaceService.NAME,
             ConfigurationParseContext.REQUEST
         );
 

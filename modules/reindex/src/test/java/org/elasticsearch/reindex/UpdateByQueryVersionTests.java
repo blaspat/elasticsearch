@@ -54,8 +54,7 @@ public class UpdateByQueryVersionTests extends AbstractAsyncBulkByScrollActionMe
                 null,
                 request(),
                 listener(),
-                randomPositiveTimeValue(),
-                null
+                randomPositiveTimeValue()
             );
         }
 

@@ -43,9 +43,7 @@ public class ManualTriggerEngine implements TriggerEngine<ManualTrigger, ManualT
     public void register(Consumer<Iterable<TriggerEvent>> consumer) {}
 
     @Override
-    public boolean add(Watch job) {
-        return true;
-    }
+    public void add(Watch job) {}
 
     @Override
     public void pauseExecution() {}

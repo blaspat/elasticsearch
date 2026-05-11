@@ -13,21 +13,20 @@ import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.common.io.stream.StreamInput;
 import org.elasticsearch.common.io.stream.StreamOutput;
 import org.elasticsearch.common.io.stream.Writeable;
+import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.index.reindex.BulkByScrollResponse;
+import org.elasticsearch.index.reindex.BulkByScrollTaskStatusTests;
 import org.elasticsearch.index.reindex.ResumeInfo;
 import org.elasticsearch.test.AbstractWireSerializingTestCase;
 
 import java.io.IOException;
 import java.util.Objects;
 
-import static org.elasticsearch.index.reindex.resumeinfo.SliceStatusWireSerializingTests.bulkByScrollResponseContentEquals;
-import static org.elasticsearch.index.reindex.resumeinfo.SliceStatusWireSerializingTests.bulkByScrollResponseContentHashCode;
-import static org.elasticsearch.index.reindex.resumeinfo.SliceStatusWireSerializingTests.randomBulkByScrollResponse;
+import static java.util.Collections.emptyList;
 
 /**
  * Wire serialization tests for {@link ResumeInfo.WorkerResult}.
  * Uses a {@link Wrapper} with content-based equals/hashCode because {@link ResumeInfo.WorkerResult}
- * holds {@link BulkByScrollResponse} without structural {@code equals}.
  */
 public class WorkerResultWireSerializingTests extends AbstractWireSerializingTestCase<WorkerResultWireSerializingTests.Wrapper> {
 
@@ -43,6 +42,7 @@ public class WorkerResultWireSerializingTests extends AbstractWireSerializingTes
 
     @Override
     protected Wrapper mutateInstance(Wrapper instance) throws IOException {
+        // WorkerResult is a record; no need to verify equality via mutations
         return null;
     }
 
@@ -93,18 +93,41 @@ public class WorkerResultWireSerializingTests extends AbstractWireSerializingTes
             }
         }
 
+        private static boolean bulkByScrollResponseContentEquals(BulkByScrollResponse a, BulkByScrollResponse b) {
+            return Objects.equals(a.getTook(), b.getTook())
+                && a.getStatus().equals(b.getStatus())
+                && a.getBulkFailures().size() == b.getBulkFailures().size()
+                && a.getSearchFailures().size() == b.getSearchFailures().size()
+                && a.isTimedOut() == b.isTimedOut();
+        }
+
         private static int workerResultContentHashCode(ResumeInfo.WorkerResult result) {
             if (result.getResponse().isPresent()) {
-                return bulkByScrollResponseContentHashCode(result.getResponse().get());
+                BulkByScrollResponse response = result.getResponse().get();
+                return Objects.hash(response.getTook(), response.getStatus(), response.isTimedOut());
             } else {
                 return Objects.hashCode(result.getFailure().get().getMessage());
             }
         }
     }
 
-    private static ResumeInfo.WorkerResult randomWorkerResult() {
+    private ResumeInfo.WorkerResult randomWorkerResult() {
         return randomBoolean()
             ? new ResumeInfo.WorkerResult(randomBulkByScrollResponse(), null)
-            : new ResumeInfo.WorkerResult(null, new ElasticsearchException(randomAlphaOfLengthBetween(1, 20)));
+            : new ResumeInfo.WorkerResult(null, randomException());
+    }
+
+    private BulkByScrollResponse randomBulkByScrollResponse() {
+        return new BulkByScrollResponse(
+            TimeValue.timeValueMillis(randomNonNegativeLong()),
+            BulkByScrollTaskStatusTests.randomStatusWithoutException(),
+            emptyList(),
+            emptyList(),
+            randomBoolean()
+        );
+    }
+
+    private Exception randomException() {
+        return new ElasticsearchException(randomAlphaOfLengthBetween(1, 20));
     }
 }

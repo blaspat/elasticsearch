@@ -70,8 +70,7 @@ public class AlibabaCloudSearchEmbeddingsModel extends AlibabaCloudSearchModel {
         super(
             modelConfigurations,
             modelSecrets,
-            ((AlibabaCloudSearchEmbeddingsServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings(),
-            null
+            ((AlibabaCloudSearchEmbeddingsServiceSettings) modelConfigurations.getServiceSettings()).getCommonSettings()
         );
     }
 

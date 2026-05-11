@@ -30,7 +30,6 @@ import org.elasticsearch.inference.InputType;
 import org.elasticsearch.inference.Model;
 import org.elasticsearch.inference.ModelConfigurations;
 import org.elasticsearch.inference.ModelSecrets;
-import org.elasticsearch.inference.RerankRequest;
 import org.elasticsearch.inference.ServiceSettings;
 import org.elasticsearch.inference.SettingsConfiguration;
 import org.elasticsearch.inference.SimilarityMeasure;
@@ -174,16 +173,6 @@ public class TestDenseInferenceServiceExtension implements InferenceServiceExten
                     )
                 );
             }
-        }
-
-        @Override
-        public void rerankInfer(Model model, RerankRequest request, TimeValue timeout, ActionListener<InferenceServiceResults> listener) {
-            listener.onFailure(
-                new ElasticsearchStatusException(
-                    TaskType.unsupportedTaskTypeErrorMsg(model.getConfigurations().getTaskType(), name()),
-                    RestStatus.BAD_REQUEST
-                )
-            );
         }
 
         @Override

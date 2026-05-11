@@ -9,9 +9,7 @@
 
 package org.elasticsearch.test.knn.data;
 
-import org.apache.lucene.util.IOSupplier;
 import org.elasticsearch.test.ESTestCase;
-import org.elasticsearch.test.knn.IndexVectorReader;
 
 import java.util.List;
 import java.util.Map;
@@ -21,13 +19,7 @@ public class PartitionDataGeneratorTests extends ESTestCase {
     public void testUniformDistribution() {
         int numDocs = 1000;
         int numPartitions = 10;
-        PartitionConfiguration partitionConfiguration = new PartitionConfiguration(
-            numDocs,
-            numPartitions,
-            DatasetConfig.PartitionDistribution.UNIFORM
-        );
-        IOSupplier<IndexVectorReader> vectors = () -> new IndexVectorReader.RandomVectorReader(42L, 8, false);
-        var generator = new PartitionDataGenerator(vectors, numDocs, vectors, 0, partitionConfiguration);
+        var generator = new PartitionDataGenerator(numDocs, 8, numPartitions, DatasetConfig.PartitionDistribution.UNIFORM, 42L);
 
         Map<String, List<Integer>> assignments = generator.getPartitionAssignments();
         assertEquals(numPartitions, assignments.size());
@@ -39,13 +31,7 @@ public class PartitionDataGeneratorTests extends ESTestCase {
     public void testZipfDistribution() {
         int numDocs = 1000;
         int numPartitions = 10;
-        PartitionConfiguration partitionConfiguration = new PartitionConfiguration(
-            numDocs,
-            numPartitions,
-            DatasetConfig.PartitionDistribution.ZIPF
-        );
-        IOSupplier<IndexVectorReader> vectors = () -> new IndexVectorReader.RandomVectorReader(42L, 8, false);
-        var generator = new PartitionDataGenerator(vectors, numDocs, vectors, 0, partitionConfiguration);
+        var generator = new PartitionDataGenerator(numDocs, 8, numPartitions, DatasetConfig.PartitionDistribution.ZIPF, 42L);
 
         Map<String, List<Integer>> assignments = generator.getPartitionAssignments();
         assertEquals(numPartitions, assignments.size());
@@ -62,13 +48,7 @@ public class PartitionDataGeneratorTests extends ESTestCase {
     public void testUniformDistributionUnevenSplit() {
         int numDocs = 103;
         int numPartitions = 10;
-        PartitionConfiguration partitionConfiguration = new PartitionConfiguration(
-            numDocs,
-            numPartitions,
-            DatasetConfig.PartitionDistribution.UNIFORM
-        );
-        IOSupplier<IndexVectorReader> vectors = () -> new IndexVectorReader.RandomVectorReader(42L, 8, false);
-        var generator = new PartitionDataGenerator(vectors, numDocs, vectors, 0, partitionConfiguration);
+        var generator = new PartitionDataGenerator(numDocs, 8, numPartitions, DatasetConfig.PartitionDistribution.UNIFORM, 42L);
 
         Map<String, List<Integer>> assignments = generator.getPartitionAssignments();
         assertEquals(numPartitions, assignments.size());

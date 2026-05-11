@@ -109,7 +109,7 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
     private static final FieldMapper.DocValuesParameter.Values DEFAULT_DOC_VALUES_PARAMS = new FieldMapper.DocValuesParameter.Values(
         false,
         FieldMapper.DocValuesParameter.Values.Cardinality.HIGH,
-        true
+        FieldMapper.DocValuesParameter.Values.MultiValue.ARRAYS
     );
 
     public static class Defaults {
@@ -130,17 +130,14 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
     public static class Builder extends TextFamilyBuilder {
 
         private final Parameter<Map<String, String>> meta = Parameter.metaParam();
-        private final FieldMapper.DocValuesParameter docValuesParameters = FieldMapper.DocValuesParameter.ofWithCardinality(
+        private final FieldMapper.DocValuesParameter docValuesParameters = FieldMapper.DocValuesParameter.arraysWithCardinality(
             DEFAULT_DOC_VALUES_PARAMS,
             m -> ((MatchOnlyTextFieldMapper) m).docValuesParameters
         );
 
-        private final Parameter<Boolean> indexed;
-
         private final TextParams.Analyzers analyzers;
         private final boolean storedFieldInBinaryFormat;
         private final boolean usesBinaryDocValuesForFallbackFields;
-        private final boolean indexDisabledByDefault;
 
         private Builder(
             String name,
@@ -148,12 +145,9 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
             IndexAnalyzers indexAnalyzers,
             boolean storedFieldInBinaryFormat,
             boolean isWithinMultiField,
-            boolean usesBinaryDocValuesForFallbackFields,
-            boolean indexDisabledByDefault
+            boolean usesBinaryDocValuesForFallbackFields
         ) {
             super(name, indexCreatedVersion, isWithinMultiField);
-
-            this.indexed = Parameter.indexParam(m -> ((MatchOnlyTextFieldMapper) m).indexed(), indexDisabledByDefault == false);
 
             this.analyzers = new TextParams.Analyzers(
                 indexAnalyzers,
@@ -163,7 +157,6 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
             );
             this.storedFieldInBinaryFormat = storedFieldInBinaryFormat;
             this.usesBinaryDocValuesForFallbackFields = usesBinaryDocValuesForFallbackFields;
-            this.indexDisabledByDefault = indexDisabledByDefault;
         }
 
         public Builder(String name, MappingParserContext context) {
@@ -173,24 +166,19 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
                 context.getIndexAnalyzers(),
                 isSyntheticSourceStoredFieldInBinaryFormat(context.indexVersionCreated()),
                 context.isWithinMultiField(),
-                usesBinaryDocValuesForFallbackFields(context.getIndexSettings()),
-                context.getIndexSettings().isIndexDisabledByDefault()
+                usesBinaryDocValuesForFallbackFields(context.getIndexSettings())
             );
         }
 
         @Override
         protected Parameter<?>[] getParameters() {
-            List<Parameter<?>> params = new ArrayList<>();
-            params.add(meta);
             // when EXTENDED_DOC_VALUES_PARAMS_FF is disabled, exclude docValuesParameters from parsing
             // so doc_values configuration in the mapping is ignored and the default (disabled) is used
             if (FieldMapper.DocValuesParameter.EXTENDED_DOC_VALUES_PARAMS_FF.isEnabled()) {
-                params.add(docValuesParameters);
+                return new Parameter<?>[] { docValuesParameters, meta };
+            } else {
+                return new Parameter<?>[] { meta };
             }
-            if (IndexSettings.INDEX_DISABLED_BY_DEFAULT_FEATURE_FLAG.isEnabled()) {
-                params.add(indexed);
-            }
-            return params.toArray(Parameter[]::new);
         }
 
         private static boolean usesBinaryDocValuesForFallbackFields(final IndexSettings indexSettings) {
@@ -881,8 +869,6 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
     private final boolean usesBinaryDocValuesForFallbackFields;
     private final FieldMapper.DocValuesParameter.Values docValuesParameters;
     private final DocValuesFieldFactory dvFactory;
-    private final boolean indexDisabledByDefault;
-    private final boolean indexed;
 
     private MatchOnlyTextFieldMapper(
         String simpleName,
@@ -905,8 +891,6 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
         this.docValuesParameters = builder.docValuesParameters.getValue();
         // match_only_text does not use doc values skippers
         this.dvFactory = new DocValuesFieldFactory(this.docValuesParameters.multiValue(), false, this.indexCreatedVersion);
-        this.indexed = builder.indexed.get();
-        this.indexDisabledByDefault = builder.indexDisabledByDefault;
     }
 
     @Override
@@ -922,18 +906,13 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
             indexAnalyzers,
             storedFieldInBinaryFormat,
             fieldType().isWithinMultiField(),
-            usesBinaryDocValuesForFallbackFields,
-            indexDisabledByDefault
+            usesBinaryDocValuesForFallbackFields
         ).init(this);
-    }
-
-    public boolean indexed() {
-        return indexed;
     }
 
     @Override
     protected boolean isSingleValueEnforced() {
-        return docValuesParameters.multiValue() == false;
+        return docValuesParameters.multiValue().isSingleValued();
     }
 
     @Override
@@ -944,10 +923,8 @@ public class MatchOnlyTextFieldMapper extends FieldMapper {
             return;
         }
 
-        if (indexed) {
-            Field field = new Field(fieldType().name(), value.string(), fieldType);
-            context.doc().add(field);
-        }
+        Field field = new Field(fieldType().name(), value.string(), fieldType);
+        context.doc().add(field);
 
         final var utfBytes = value.bytes();
         // Add doc_values if enabled

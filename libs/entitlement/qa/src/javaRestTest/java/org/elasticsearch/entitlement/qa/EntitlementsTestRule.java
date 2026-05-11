@@ -62,28 +62,13 @@ class EntitlementsTestRule implements TestRule {
     final TemporaryFolder testDir;
     final ElasticsearchCluster cluster;
     final TestRule ruleChain;
-    private final String overrideDescriptorName;
 
     EntitlementsTestRule(boolean modular, PolicyBuilder policyBuilder) {
-        this(modular, policyBuilder, tempDir -> Map.of(), null);
+        this(modular, policyBuilder, tempDir -> Map.of());
     }
 
-    EntitlementsTestRule(boolean modular, PolicyBuilder policyBuilder, TempDirSystemPropertyProvider tempDirSystemPropertyProvider) {
-        this(modular, policyBuilder, tempDirSystemPropertyProvider, null);
-    }
-
-    /**
-     * @param overrideDescriptorName if non-null, rewrites the test plugin's descriptor {@code name=}
-     *                               to this value (the install directory stays {@link #ENTITLEMENT_TEST_PLUGIN_NAME}).
-     */
     @SuppressWarnings("this-escape")
-    EntitlementsTestRule(
-        boolean modular,
-        PolicyBuilder policyBuilder,
-        TempDirSystemPropertyProvider tempDirSystemPropertyProvider,
-        String overrideDescriptorName
-    ) {
-        this.overrideDescriptorName = overrideDescriptorName;
+    EntitlementsTestRule(boolean modular, PolicyBuilder policyBuilder, TempDirSystemPropertyProvider tempDirSystemPropertyProvider) {
         testDir = new TemporaryFolder();
         var tempDirSetup = new ExternalResource() {
             @Override
@@ -139,17 +124,9 @@ class EntitlementsTestRule implements TestRule {
             buildEntitlements(spec, moduleName, policyBuilder);
         }
 
-        boolean rewriteModulename = (modular == false);
-        boolean rewriteName = overrideDescriptorName != null;
-        if (rewriteModulename || rewriteName) {
+        if (modular == false) {
             spec.withPropertiesOverride(old -> {
-                String props = old;
-                if (rewriteModulename) {
-                    props = props.replace("modulename=" + ENTITLEMENT_QA_TEST_MODULE_NAME, "");
-                }
-                if (rewriteName) {
-                    props = props.replaceAll("(?m)^name=.*$", "name=" + overrideDescriptorName);
-                }
+                String props = old.replace("modulename=" + ENTITLEMENT_QA_TEST_MODULE_NAME, "");
                 System.out.println("Using plugin properties:\n" + props);
                 return Resource.fromString(props);
             });

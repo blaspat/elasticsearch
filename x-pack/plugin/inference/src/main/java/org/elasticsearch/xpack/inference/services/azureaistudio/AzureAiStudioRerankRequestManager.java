@@ -44,11 +44,11 @@ public class AzureAiStudioRerankRequestManager extends AzureAiStudioRequestManag
         Supplier<Boolean> hasRequestRerankFunction,
         ActionListener<InferenceServiceResults> listener
     ) {
-        var rerankInput = inferenceInputs.castTo(QueryAndDocsInputs.class);
+        var rerankInput = QueryAndDocsInputs.of(inferenceInputs);
         AzureAiStudioRerankRequest request = new AzureAiStudioRerankRequest(
             model,
-            rerankInput.getQueryAsString(),
-            rerankInput.getDocsAsStrings(),
+            rerankInput.getQuery(),
+            rerankInput.getChunks(),
             rerankInput.getReturnDocuments(),
             rerankInput.getTopN()
         );

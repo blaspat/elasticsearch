@@ -152,29 +152,25 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
         Response submitResp = submitAsyncSearch("*", "*", TimeValue.timeValueSeconds(10), "user-dls");
         assertOK(submitResp);
         SearchHit[] hits = getSearchHits(extractResponseId(submitResp), "user-dls");
-        try {
-            assertThat(hits, arrayContainingInAnyOrder(new CustomMatcher<>("\"index\" doc 1 matcher") {
-                @Override
-                public boolean matches(Object actual) {
-                    SearchHit hit = (SearchHit) actual;
-                    return "index".equals(hit.getIndex()) && "1".equals(hit.getId()) && hit.getSourceAsMap().isEmpty();
-                }
-            }, new CustomMatcher<>("\"index\" doc 2 matcher") {
-                @Override
-                public boolean matches(Object actual) {
-                    SearchHit hit = (SearchHit) actual;
-                    return "index".equals(hit.getIndex()) && "2".equals(hit.getId()) && "boo".equals(hit.getSourceAsMap().get("baz"));
-                }
-            }, new CustomMatcher<>("\"index-user2\" doc 1 matcher") {
-                @Override
-                public boolean matches(Object actual) {
-                    SearchHit hit = (SearchHit) actual;
-                    return "index-user2".equals(hit.getIndex()) && "1".equals(hit.getId()) && hit.getSourceAsMap().isEmpty();
-                }
-            }));
-        } finally {
-            releaseHits(hits);
-        }
+        assertThat(hits, arrayContainingInAnyOrder(new CustomMatcher<>("\"index\" doc 1 matcher") {
+            @Override
+            public boolean matches(Object actual) {
+                SearchHit hit = (SearchHit) actual;
+                return "index".equals(hit.getIndex()) && "1".equals(hit.getId()) && hit.getSourceAsMap().isEmpty();
+            }
+        }, new CustomMatcher<>("\"index\" doc 2 matcher") {
+            @Override
+            public boolean matches(Object actual) {
+                SearchHit hit = (SearchHit) actual;
+                return "index".equals(hit.getIndex()) && "2".equals(hit.getId()) && "boo".equals(hit.getSourceAsMap().get("baz"));
+            }
+        }, new CustomMatcher<>("\"index-user2\" doc 1 matcher") {
+            @Override
+            public boolean matches(Object actual) {
+                SearchHit hit = (SearchHit) actual;
+                return "index-user2".equals(hit.getIndex()) && "1".equals(hit.getId()) && hit.getSourceAsMap().isEmpty();
+            }
+        }));
     }
 
     public void testWithUsers() throws Exception {
@@ -313,20 +309,10 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
         );
         SearchResponse searchResponse = asyncSearchResponse.getSearchResponse();
         try {
-            SearchHit[] raw = searchResponse.getHits().getHits();
-            for (SearchHit hit : raw) {
-                hit.mustIncRef();
-            }
-            return raw.clone();
+            return searchResponse.getHits().asUnpooled().getHits();
         } finally {
             searchResponse.decRef();
             asyncSearchResponse.decRef();
-        }
-    }
-
-    private static void releaseHits(SearchHit[] hits) {
-        for (SearchHit hit : hits) {
-            hit.decRef();
         }
     }
 
@@ -345,12 +331,7 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
             assertOK(submit);
             final Response resp = getAsyncSearch(extractResponseId(submit), authorizedUser);
             assertOK(resp);
-            SearchHit[] pitHits = getSearchHits(extractResponseId(resp), authorizedUser);
-            try {
-                assertThat(pitHits, arrayContainingInAnyOrder(hitMatcher));
-            } finally {
-                releaseHits(pitHits);
-            }
+            assertThat(getSearchHits(extractResponseId(resp), authorizedUser), arrayContainingInAnyOrder(hitMatcher));
 
             String unauthorizedUser = randomValueOtherThan(authorizedUser, () -> randomFrom("user1", "user2"));
             ResponseException exc = expectThrows(
@@ -414,11 +395,7 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
                 final Response firstResp = getAsyncSearch(extractResponseId(firstSubmit), firstUser);
                 assertOK(firstResp);
                 final SearchHit[] firstHits = getSearchHits(extractResponseId(firstResp), firstUser);
-                try {
-                    assertThat(firstHits, arrayContainingInAnyOrder(hitMatcher));
-                } finally {
-                    releaseHits(firstHits);
-                }
+                assertThat(firstHits, arrayContainingInAnyOrder(hitMatcher));
             }
             {
                 String secondUser = randomValueOtherThan(firstUser, () -> randomFrom("user1", "user2"));
@@ -427,11 +404,7 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
                 final Response secondResp = getAsyncSearch(extractResponseId(secondSubmit), secondUser);
                 assertOK(secondResp);
                 final SearchHit[] secondHits = getSearchHits(extractResponseId(secondResp), secondUser);
-                try {
-                    assertThat(secondHits, arrayContainingInAnyOrder(hitMatcher));
-                } finally {
-                    releaseHits(secondHits);
-                }
+                assertThat(secondHits, arrayContainingInAnyOrder(hitMatcher));
             }
         } finally {
             closePointInTime(pitId, firstUser);
@@ -443,18 +416,13 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
         try {
             Response userResp = submitAsyncSearchWithPIT(pitId, "*", TimeValue.timeValueSeconds(10), "user1");
             assertOK(userResp);
-            SearchHit[] userHits = getSearchHits(extractResponseId(userResp), "user1");
-            try {
-                assertThat(userHits, arrayWithSize(3));
-            } finally {
-                releaseHits(userHits);
-            }
+            assertThat(getSearchHits(extractResponseId(userResp), "user1"), arrayWithSize(3));
 
             Response dlsResp = submitAsyncSearchWithPIT(pitId, "*", TimeValue.timeValueSeconds(10), "user-dls");
             assertOK(dlsResp);
-            SearchHit[] dlsHits = getSearchHits(extractResponseId(dlsResp), "user-dls");
-            try {
-                assertThat(dlsHits, arrayContainingInAnyOrder(new CustomMatcher<>("\"index\" doc 1 matcher") {
+            assertThat(
+                getSearchHits(extractResponseId(dlsResp), "user-dls"),
+                arrayContainingInAnyOrder(new CustomMatcher<>("\"index\" doc 1 matcher") {
                     @Override
                     public boolean matches(Object actual) {
                         SearchHit hit = (SearchHit) actual;
@@ -466,10 +434,8 @@ public class AsyncSearchSecurityIT extends ESRestTestCase {
                         SearchHit hit = (SearchHit) actual;
                         return "index".equals(hit.getIndex()) && "2".equals(hit.getId()) && "boo".equals(hit.getSourceAsMap().get("baz"));
                     }
-                }));
-            } finally {
-                releaseHits(dlsHits);
-            }
+                })
+            );
         } finally {
             closePointInTime(pitId, "user1");
         }

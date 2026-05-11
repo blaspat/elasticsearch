@@ -45,7 +45,6 @@ import org.elasticsearch.index.reindex.RejectAwareActionListener;
 import org.elasticsearch.index.reindex.RemoteInfo;
 import org.elasticsearch.index.reindex.ResumeInfo;
 import org.elasticsearch.reindex.PaginatedHitSource;
-import org.elasticsearch.reindex.SearchContextKeepaliveDeadline;
 import org.elasticsearch.rest.RestStatus;
 import org.elasticsearch.search.builder.PointInTimeBuilder;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
@@ -114,7 +113,7 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
             }
             return new BulkByScrollTask.StatusOrException(randomWorkingStatus(i));
         }).collect(toList());
-        return new BulkByScrollTask.Status(statuses, randomBoolean() ? "test" : null, 0f);
+        return new BulkByScrollTask.Status(statuses, randomBoolean() ? "test" : null);
     }
 
     private static BulkByScrollTask.Status randomWorkingStatus(Integer sliceId) {
@@ -257,8 +256,7 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
                     mock(RestClient.class),
                     remoteInfo(),
                     request,
-                    Version.CURRENT,
-                    keepaliveDeadline()
+                    Version.CURRENT
                 )
             );
         }
@@ -354,8 +352,7 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
             client,
             remoteInfo,
             searchRequest,
-            Version.CURRENT,
-            keepaliveDeadline()
+            Version.CURRENT
         );
         hitSource.cleanup(() -> cleanupCallbackCalled.set(true));
         verify(client).close();
@@ -378,8 +375,7 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
             client,
             remoteInfo,
             searchRequest,
-            Version.CURRENT,
-            keepaliveDeadline()
+            Version.CURRENT
         );
         hitSource.cleanup(() -> cleanupCallbackCalled.set(true));
         verify(client).close();
@@ -547,8 +543,7 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
             restClient,
             remoteInfo(),
             searchRequest,
-            Version.CURRENT,
-            keepaliveDeadline()
+            Version.CURRENT
         );
     }
 
@@ -613,13 +608,8 @@ public class RemotePitPaginatedHitSourceTests extends ESTestCase {
             restClient,
             remoteInfo(),
             searchRequest,
-            Version.CURRENT,
-            keepaliveDeadline()
+            Version.CURRENT
         );
-    }
-
-    private SearchContextKeepaliveDeadline keepaliveDeadline() {
-        return new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis);
     }
 
     private RemoteInfo remoteInfo() {

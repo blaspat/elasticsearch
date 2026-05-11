@@ -76,8 +76,8 @@ public class VoyageAIActionCreator implements VoyageAIActionVisitor {
             overriddenModel,
             RERANK_HANDLER,
             (rerankInput) -> new VoyageAIRerankRequest(
-                rerankInput.getQueryAsString(),
-                rerankInput.getDocsAsStrings(),
+                rerankInput.getQuery(),
+                rerankInput.getChunks(),
                 rerankInput.getReturnDocuments(),
                 rerankInput.getTopN(),
                 model

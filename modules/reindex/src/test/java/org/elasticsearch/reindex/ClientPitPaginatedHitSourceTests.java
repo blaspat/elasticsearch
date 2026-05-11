@@ -122,8 +122,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             responses::add,
             e -> fail(),
             new ParentTaskAssigningClient(client, parentTask),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
 
         paginatedHitSource.resume(resumeInfo);
@@ -158,8 +157,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             responses::add,
             e -> fail(),
             new ParentTaskAssigningClient(client, parentTask),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
 
         paginatedHitSource.start();
@@ -190,8 +188,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             r -> fail(),
             e -> fail(),
             new ParentTaskAssigningClient(client, parentTask),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
 
         // Initially: no search_after -> false
@@ -215,8 +212,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             r -> fail(),
             e -> fail(),
             new ParentTaskAssigningClient(new MockClient(threadPool), new TaskId("n", randomInt())),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
         assertThat(paginatedHitSource.getPitId(), equalTo(PIT_ID));
     }
@@ -236,8 +232,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             responses::add,
             e -> fail(),
             new ParentTaskAssigningClient(client, parentTask),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
 
         paginatedHitSource.start();
@@ -269,8 +264,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             responses::add,
             e -> fail(),
             new ParentTaskAssigningClient(client, parentTask),
-            createPitSearchRequest(),
-            new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+            createPitSearchRequest()
         );
 
         paginatedHitSource.setSearchAfterValues(searchAfterValues);
@@ -309,8 +303,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
                     r -> {},
                     e -> {},
                     assigningClient,
-                    request,
-                    new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                    request
                 )
             );
         }
@@ -352,8 +345,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
                         super.doExecute(action, request, listener);
                     }
                 },
-                createPitSearchRequest(),
-                new SearchContextKeepaliveDeadline(threadPool::absoluteTimeInMillis)
+                createPitSearchRequest()
             );
         }
 
@@ -460,7 +452,7 @@ public class ClientPitPaginatedHitSourceTests extends ESTestCase {
             }
             return new BulkByScrollTask.StatusOrException(randomWorkingStatus(i));
         }).collect(toList());
-        return new BulkByScrollTask.Status(statuses, randomBoolean() ? "test" : null, 0f);
+        return new BulkByScrollTask.Status(statuses, randomBoolean() ? "test" : null);
     }
 
     private static BulkByScrollTask.Status randomWorkingStatus(Integer sliceId) {

@@ -136,7 +136,7 @@ public class DocumentMapper {
                 );
             }
         }
-        if (settings.isSliceEnabled() && (routingFieldMapper().required() == false || routingFieldMapper().docValues() == false)) {
+        if (settings.isSliceEnabled() && routingFieldMapper().required() == false) {
             throw new IllegalArgumentException(
                 "mapping type ["
                     + type()

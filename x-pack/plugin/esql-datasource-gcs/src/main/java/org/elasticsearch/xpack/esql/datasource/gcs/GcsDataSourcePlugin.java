@@ -12,6 +12,7 @@ import org.elasticsearch.plugins.Plugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourcePlugin;
 import org.elasticsearch.xpack.esql.datasources.spi.DataSourceValidator;
 import org.elasticsearch.xpack.esql.datasources.spi.FileDataSourceValidator;
+import org.elasticsearch.xpack.esql.datasources.spi.StorageProvider;
 import org.elasticsearch.xpack.esql.datasources.spi.StorageProviderFactory;
 
 import java.util.Map;
@@ -37,11 +38,21 @@ public class GcsDataSourcePlugin extends Plugin implements DataSourcePlugin {
 
     @Override
     public Map<String, StorageProviderFactory> storageProviders(Settings settings, ExecutorService executor) {
-        StorageProviderFactory gcsFactory = StorageProviderFactory.of(
-            () -> new GcsStorageProvider((GcsConfiguration) null),
-            GcsConfiguration::fromQueryConfig,
-            GcsStorageProvider::new
-        );
+        StorageProviderFactory gcsFactory = new StorageProviderFactory() {
+            @Override
+            public StorageProvider create(Settings settings) {
+                return new GcsStorageProvider((GcsConfiguration) null);
+            }
+
+            @Override
+            public StorageProvider create(Settings settings, Map<String, Object> config) {
+                if (config == null || config.isEmpty()) {
+                    return create(settings);
+                }
+                GcsConfiguration gcsConfig = GcsConfiguration.fromMap(config);
+                return new GcsStorageProvider(gcsConfig);
+            }
+        };
         return Map.of("gs", gcsFactory);
     }
 
