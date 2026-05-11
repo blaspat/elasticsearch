@@ -8,10 +8,10 @@
 package org.elasticsearch.xpack.esql.plugin;
 
 import org.elasticsearch.compute.lucene.IndexedByShardId;
+import org.elasticsearch.core.AbstractRefCounted;
 import org.elasticsearch.core.Releasable;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -19,84 +19,68 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * phase can revisit the original shard owners.
  * <p>
  * During the initial query, the data-node handler calls {@link #register} to place the session's search contexts into this registry,
- * receiving a {@link Registration} in return. While the registration is open, concurrent fetch requests can call {@link #acquire} to
- * obtain a {@link Lease} that grants access to the same search contexts. When the query task completes (or an explicit release request
- * arrives from the coordinating node), the registration is closed — preventing new leases — but any already-acquired leases remain
- * valid until they are individually closed. The underlying search contexts are released only when all outstanding handles (registration
- * and leases) have been closed.
+ * receiving a {@link Registration} in return. Concurrent fetch requests can call {@link #acquire} to obtain a {@link Lease} that grants
+ * access to the same search contexts. When the query task completes (or an explicit release request arrives from the coordinating node),
+ * the registration is closed — its reference is released — but any already-acquired leases remain valid until individually closed.
+ * The underlying search contexts are released only when the last outstanding handle (registration or lease) is closed.
+ * <p>
+ * <b>Concurrency design:</b> This registry uses a {@link ConcurrentHashMap} for the session map and {@link AbstractRefCounted} for
+ * per-entry lifecycle. There is no coarse-grained synchronization. A consequence is that {@link #acquire} may succeed during the brief
+ * window between a coordinator sending its release signal and that signal being processed (i.e., a "straggler" lease). This is acceptable:
+ * a straggler operates on still-valid contexts (guaranteed by {@code tryIncRef}), completes its fetch, and its eventual close triggers
+ * final cleanup. The alternative — a strict gate preventing all post-release leases — would require synchronized compound operations but
+ * provides no correctness benefit, only avoiding a small amount of wasted work in an unlikely race.
  * <p>
  * Both {@link Registration} and {@link Lease} extend {@link Handle}, a {@link Releasable} that holds a reference to the session's
  * search contexts and decrements the entry's reference count on close. They differ only in semantics: a Registration is the single
- * owner that controls whether the session is discoverable for new leases, while Leases are short-lived borrowers (zero or more per
- * session) that keep the contexts alive for the duration of a fetch phase.
+ * owner that initiated retention, while Leases are short-lived borrowers (zero or more per session) that keep the contexts alive for
+ * the duration of a fetch phase.
  */
 final class RetainedSearchContextsRegistry {
-    private final Map<String, Entry> entriesBySessionId = new HashMap<>();
+    private final ConcurrentHashMap<String, Entry> entriesBySessionId = new ConcurrentHashMap<>();
 
-    synchronized Registration register(String sessionId, AcquiredSearchContexts searchContexts) {
-        if (entriesBySessionId.containsKey(sessionId)) {
+    Registration register(String sessionId, AcquiredSearchContexts searchContexts) {
+        Entry entry = new Entry(searchContexts, () -> entriesBySessionId.remove(sessionId));
+        if (entriesBySessionId.putIfAbsent(sessionId, entry) != null) {
             throw new IllegalStateException("search contexts already retained for session [" + sessionId + "]");
         }
-        Entry entry = new Entry(searchContexts);
-        entriesBySessionId.put(sessionId, entry);
-        return new Registration(sessionId, searchContexts.globalView(), () -> releaseRegistration(sessionId, entry));
+        return new Registration(sessionId, searchContexts.globalView(), entry.refs::decRef);
     }
 
-    synchronized Lease acquire(String sessionId) {
+    Lease acquire(String sessionId) {
         Entry entry = entriesBySessionId.get(sessionId);
-        if (entry == null || entry.registrationOpen == false) {
+        if (entry == null || entry.refs.tryIncRef() == false) {
             throw new IllegalStateException("no retained search contexts for session [" + sessionId + "]");
         }
-        entry.refCount++;
-        return new Lease(sessionId, entry.searchContexts.globalView(), () -> releaseLease(sessionId, entry));
+        return new Lease(sessionId, entry.searchContexts.globalView(), entry.refs::decRef);
     }
 
-    synchronized int retainedSessions() {
+    int retainedSessions() {
         return entriesBySessionId.size();
     }
 
-    synchronized boolean isRegistrationOpen(String sessionId) {
+    boolean isRetained(String sessionId) {
         Entry entry = entriesBySessionId.get(sessionId);
-        return entry != null && entry.registrationOpen;
+        return entry != null && entry.refs.hasReferences();
     }
 
-    synchronized void closeRegistration(String sessionId) {
+    void closeRegistration(String sessionId) {
         Entry entry = entriesBySessionId.get(sessionId);
         if (entry != null) {
-            releaseRegistration(sessionId, entry);
-        }
-    }
-
-    private synchronized void releaseRegistration(String sessionId, Entry entry) {
-        if (entry.registrationOpen == false) {
-            return;
-        }
-        entry.registrationOpen = false;
-        releaseRef(sessionId, entry);
-    }
-
-    private synchronized void releaseLease(String sessionId, Entry entry) {
-        releaseRef(sessionId, entry);
-    }
-
-    private synchronized void releaseRef(String sessionId, Entry entry) {
-        entry.refCount--;
-        if (entry.refCount < 0) {
-            throw new IllegalStateException("reference count underflow for retained session [" + sessionId + "]");
-        }
-        if (entry.refCount == 0) {
-            entriesBySessionId.remove(sessionId, entry);
-            entry.searchContexts.close();
+            entry.refs.decRef();
         }
     }
 
     private static final class Entry {
         private final AcquiredSearchContexts searchContexts;
-        private int refCount = 1;
-        private boolean registrationOpen = true;
+        private final AbstractRefCounted refs;
 
-        private Entry(AcquiredSearchContexts searchContexts) {
+        private Entry(AcquiredSearchContexts searchContexts, Runnable onMapRemoval) {
             this.searchContexts = searchContexts;
+            this.refs = AbstractRefCounted.of(() -> {
+                onMapRemoval.run();
+                searchContexts.close();
+            });
         }
     }
 
