@@ -406,8 +406,8 @@ public final class RemoteFetchService {
         return retainedSearchContexts.retainedSessions();
     }
 
-    boolean isRegistered(String sessionId) {
-        return retainedSearchContexts.isRegistered(sessionId);
+    boolean isRetained(String sessionId) {
+        return retainedSearchContexts.isRetained(sessionId);
     }
 
     private void releaseSession(String sessionId) {
