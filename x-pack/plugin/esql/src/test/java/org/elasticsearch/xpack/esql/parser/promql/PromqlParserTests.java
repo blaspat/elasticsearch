@@ -623,6 +623,18 @@ public class PromqlParserTests extends ESTestCase {
         assertThat(e.getMessage(), containsString("Parameter [?idx] for index must be a string"));
     }
 
+    public void testParseIndexWithClusterString() {
+        // https://github.com/elastic/elasticsearch/issues/148338
+        // NPE when index parameter has a cluster string (promqlClusterString alternative)
+        // The fix ensures parseParamValueString handles promqlIndexPattern with cluster prefix
+        ParsingException e = assertThrows(
+            ParsingException.class,
+            () -> parse("PROMQL index=cluster:metric step=5m (avg(foo))")
+        );
+        // Should get a clear error message, not NPE
+        assertThat(e.getMessage(), containsString("Invalid parameter value"));
+    }
+
     private static PromqlCommand parse(String query) {
         return as(TEST_PARSER.parseQuery(query), PromqlCommand.class);
     }

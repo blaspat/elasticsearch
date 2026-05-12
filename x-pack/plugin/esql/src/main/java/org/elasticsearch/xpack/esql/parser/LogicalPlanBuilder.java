@@ -1701,6 +1701,9 @@ public class LogicalPlanBuilder extends ExpressionBuilder {
             throw new ParsingException(source(ctx), "Parameter value [{}] must not be a quoted identifier", ctx.getText());
         } else if (ctx.promqlIndexPattern().size() == 1) {
             EsqlBaseParser.PromqlIndexStringContext string = ctx.promqlIndexPattern().getFirst().promqlIndexString();
+            if (string == null) {
+                throw new ParsingException(source(ctx), "Invalid parameter value [{}]", ctx.getText());
+            }
             if (string.UNQUOTED_SOURCE() != null) {
                 return string.UNQUOTED_SOURCE().getText();
             } else if (string.UNQUOTED_IDENTIFIER() != null) {
